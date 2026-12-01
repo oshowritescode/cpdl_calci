@@ -80,6 +80,9 @@ function HistoryCard({
             <p className="history-period">
               {formatDate(entry.from)} – {formatDate(entry.to)}
             </p>
+            {entry.note ? (
+              <p className="history-note">{entry.note}</p>
+            ) : null}
             <p className="history-meta">
               <span>{entry.days} billing days</span>
               <span className="history-meta-separator" aria-hidden="true">

@@ -38,6 +38,7 @@ export interface HistoryEntry {
   subtype?: TariffSubtype;
   calculatedLoad?: number;
   segments?: BillSegment[];
+  note?: string;
 }
 
 export type HistorySnapshot = Omit<HistoryEntry, "id" | "createdAt">;
@@ -129,7 +130,8 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     (entry.calculatedLoad === undefined ||
       isNumber(entry.calculatedLoad)) &&
     (entry.segments === undefined ||
-      (Array.isArray(entry.segments) && entry.segments.every(isBillSegment)))
+      (Array.isArray(entry.segments) && entry.segments.every(isBillSegment))) &&
+    (entry.note === undefined || typeof entry.note === "string")
   );
 }
 
@@ -190,7 +192,8 @@ function isSameCalculation(
     entry.fppca === snapshot.fppca &&
     (entry.fppcaPercent ?? 0) === (snapshot.fppcaPercent ?? 0) &&
     entry.edRate === snapshot.edRate &&
-    (entry.subtype ?? "default") === (snapshot.subtype ?? "default")
+    (entry.subtype ?? "default") === (snapshot.subtype ?? "default") &&
+    (entry.note ?? "") === (snapshot.note ?? "")
   );
 }
 

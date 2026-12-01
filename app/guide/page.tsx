@@ -130,7 +130,7 @@ export default function GuidePage() {
               <div>
                 <h2>How the portal works</h2>
                 <p className="card-sub">
-                  Three working areas, one shared tariff schedule.
+                  Five working areas, one shared tariff schedule.
                 </p>
               </div>
             </div>
@@ -138,12 +138,14 @@ export default function GuidePage() {
 
           <div className="guide-body">
             <p>
-              The portal has four working areas. <strong>To be charged</strong>{" "}
+              The portal has five working areas. <strong>To be charged</strong>{" "}
               prepares an itemised estimate for an upcoming billing period and
-              captures the consumer credentials. <strong>Already charged</strong>{" "}
-              is a spreadsheet-style sheet for charges that have already been
-              applied. <strong>Net summary</strong> compares the two and prints a
-              net statement. <strong>History</strong> lists the estimates you have
+              captures the consumer credentials. <strong>Defective meter</strong>{" "}
+              assesses units under JERC clause 7.12 when a meter is defective,
+              stuck, stopped or burnt. <strong>Already charged</strong> is a
+              spreadsheet-style sheet for charges that have already been applied.{" "}
+              <strong>Net summary</strong> compares the two and prints a net
+              statement. <strong>History</strong> lists the estimates you have
               calculated in this browser.
             </p>
             <p>
@@ -161,6 +163,11 @@ export default function GuidePage() {
                 <li>
                   Select <strong>Calculate bill</strong> to build the estimate.
                   It is saved to browser history automatically.
+                </li>
+                <li>
+                  If the meter is defective, stuck, stopped or burnt, open{" "}
+                  <Link href="/defective-meter">Defective meter</Link> and enter
+                  the available consumption history before calculating.
                 </li>
                 <li>
                   Record previous billing in{" "}
@@ -219,6 +226,18 @@ export default function GuidePage() {
               values are treated as zero, so double-check that both fields are
               filled before calculating. The Contract Demand can be captured in
               the consumer credentials card; it is copied into the calculator.
+            </p>
+
+            <h3>Defective or stuck meters</h3>
+            <p>
+              Use the <Link href="/defective-meter">Defective meter</Link> page
+              when the meter is defective, stuck, stopped or burnt. The
+              assessment follows JERC clause 7.12: the higher of the
+              previous-year corresponding month and the average of the
+              immediately preceding three months is used. If neither is
+              available, the average of correctly working months in the last six
+              is taken. The assessed consumption is prorated to the defective
+              period and capped at <strong>three billing cycles</strong>.
             </p>
 
             <h3>Tariff periods and electricity duty</h3>

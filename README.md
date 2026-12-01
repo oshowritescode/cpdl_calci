@@ -1,11 +1,15 @@
 # CPDL Sundry Billing Portal
 
-A Next.js conversion of the CPDL sundry billing worksheet. The portal has four
+A Next.js conversion of the CPDL sundry billing worksheet. The portal has five
 working areas:
 
 - **To be charged** — consumer credentials plus an estimate calculator with
   prorated billing days, date-wise tariff periods, tariff-wise energy slabs,
   automatic electricity duty, MC tax, 85% fixed-charge load and FPPCA.
+- **Defective meter** — an assessment calculator for defective, stuck, stopped
+  or burnt meters under JERC clause 7.12, using the higher of the previous-year
+  corresponding month and the preceding three-month average, with a six-month
+  fallback and a three-billing-cycle cap.
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet
@@ -40,6 +44,7 @@ npm start
 ```text
 app/
   to-be-charged/     Consumer credentials and sundry estimate
+  defective-meter/   JERC 7.12 defective-meter assessment
   already-charged/   Charge entry sheet
   net-summary/       To-be vs already-charged net statement
   history/           Locally stored calculation history
@@ -48,6 +53,7 @@ app/
 components/
   consumer-details.tsx
   tariff-calculator.tsx
+  defective-meter-calculator.tsx
   charged-ledger.tsx
   net-summary.tsx
   calculation-history.tsx
@@ -56,6 +62,7 @@ components/
   page-header.tsx
 lib/
   tariff.ts          Tariff periods, schedule, billing rules and calculations
+  defective.ts       JERC 7.12 defective-meter assessment and cycle cap
   ledger.ts          Charged-entry storage, totals and validation
   consumer.ts        Consumer credential storage
   estimate.ts        To be charged inputs and last estimate storage
