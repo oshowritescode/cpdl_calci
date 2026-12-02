@@ -238,9 +238,8 @@ export default function GuidePage() {
               months. Per-day consumption is calculated as{" "}
               <strong>
                 (to reading − from reading) ÷ number of days
-              </strong>, and the highest per-day value is applied to the defective
-              period. Charges are capped at <strong>91 days</strong> (three
-              billing cycles).
+              </strong>, and the highest per-day value is applied to every day of
+              the defective period, however long it is.
             </p>
 
             <h3>Tariff periods and electricity duty</h3>

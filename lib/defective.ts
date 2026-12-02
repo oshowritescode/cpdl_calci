@@ -1,4 +1,4 @@
-import { FIXED_CHARGE_MONTH, billingDays } from "@/lib/tariff";
+import { billingDays } from "@/lib/tariff";
 
 /**
  * JERC (Electricity Supply Code) Regulations, 2018 — clause 7.12.
@@ -8,13 +8,9 @@ import { FIXED_CHARGE_MONTH, billingDays } from "@/lib/tariff";
  *
  *   (to reading − from reading) ÷ number of days
  *
- * and the highest per-day rate is applied to the defective period. Charges
- * are limited to three billing cycles.
+ * and the highest per-day rate is applied to every day of the defective
+ * period, however long it is.
  */
-export const MAX_DEFECTIVE_CYCLES = 3;
-export const MAX_DEFECTIVE_DAYS = Math.floor(
-  MAX_DEFECTIVE_CYCLES * FIXED_CHARGE_MONTH,
-);
 export const MAX_READING_ROWS = 8;
 
 export interface ReadingRow {
@@ -42,8 +38,6 @@ export interface DefectiveAssessment {
   selectedRowId: string;
   perDayUnits: number;
   defectiveDays: number;
-  chargeableDays: number;
-  capped: boolean;
   assessedUnits: number;
 }
 
@@ -144,11 +138,6 @@ export function highestReadingRow(
   return best;
 }
 
-export function chargeableDays(days: number): number {
-  if (!Number.isFinite(days) || days <= 0) return 0;
-  return Math.min(days, MAX_DEFECTIVE_DAYS);
-}
-
 export function assessDefectiveConsumption(
   rows: ReadingRow[],
   defectiveDays: number,
@@ -163,8 +152,7 @@ export function assessDefectiveConsumption(
   const selectedIndex = results.findIndex(
     (result) => result.rowId === selected.rowId,
   );
-  const chargeable = chargeableDays(defectiveDays);
-  const assessedUnits = Math.round(selected.perDay * chargeable * 100) / 100;
+  const assessedUnits = Math.round(selected.perDay * defectiveDays * 100) / 100;
 
   return {
     rows: results,
@@ -172,8 +160,6 @@ export function assessDefectiveConsumption(
     selectedRowId: selected.rowId,
     perDayUnits: selected.perDay,
     defectiveDays,
-    chargeableDays: chargeable,
-    capped: defectiveDays > chargeable,
     assessedUnits,
   };
 }

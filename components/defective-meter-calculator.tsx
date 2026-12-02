@@ -34,10 +34,8 @@ import {
   type TariffSubtype,
 } from "@/lib/tariff";
 import {
-  MAX_DEFECTIVE_DAYS,
   MAX_READING_ROWS,
   assessDefectiveConsumption,
-  chargeableDays,
   computeReadingRow,
   highestReadingRow,
   type DefectiveAssessment,
@@ -235,9 +233,6 @@ function buildReport(
       assessment.perDayUnits,
     )} ${estimate.unit}/day (period ${assessment.selectedIndex + 1})`,
     `Defective days: ${assessment.defectiveDays}`,
-    `Chargeable days (maximum ${MAX_DEFECTIVE_DAYS}): ${formatQuantity(
-      assessment.chargeableDays,
-    )}`,
     `Assessed consumption for the period: ${formatQuantity(estimate.units)} ${
       estimate.unit
     }`,
@@ -272,7 +267,7 @@ function buildReport(
     "",
     `APPROXIMATE TOTAL: ${formatCurrency(estimate.total)}`,
     "",
-    "JERC 7.12 limits defective-meter charges to three billing cycles (91 days). The Licensee must replace the meter within this period; no bill can be raised beyond that period.",
+    "JERC 7.12: the highest per-day consumption from the correctly metered periods is applied to every day of the defective period.",
     "Estimate only. Verify the applicable tariff order and SOP before official billing.",
   ];
 
@@ -369,8 +364,6 @@ export function DefectiveMeterCalculator() {
   const subtypeOptions = getSubtypeOptions(form.category);
 
   const liveDays = billingDays(form.from, form.to);
-  const liveChargeableDays =
-    liveDays !== null && liveDays > 0 ? chargeableDays(liveDays) : null;
   const liveLoad = form.load.trim() === "" ? null : parseAmount(form.load);
   const visibleCalculatedLoad =
     liveLoad !== null && Number.isFinite(liveLoad) && liveLoad >= 0
@@ -532,7 +525,7 @@ export function DefectiveMeterCalculator() {
       return;
     }
 
-    const billableDays = liveAssessment.chargeableDays;
+    const billableDays = liveAssessment.defectiveDays;
     const billingTo = addDays(form.from, billableDays);
 
     const calculated = calculateBill(form.category, {
@@ -665,9 +658,6 @@ export function DefectiveMeterCalculator() {
               <h2>Defective period &amp; per-day consumption</h2>
             </div>
           </div>
-          <span className="card-tag">
-            Maximum {MAX_DEFECTIVE_DAYS} days
-          </span>
         </div>
 
         <div className="card-body">
@@ -675,8 +665,7 @@ export function DefectiveMeterCalculator() {
             <legend className="form-section-title">Defective period</legend>
             <p className="form-section-note">
               Enter the period the meter was defective, stuck, stopped or burnt.
-              Charges are limited to {MAX_DEFECTIVE_DAYS} days, so a longer
-              period is billed only for that many days.
+              The whole period is billed at the highest per-day rate.
             </p>
 
             <div className="period-grid">
@@ -735,14 +724,6 @@ export function DefectiveMeterCalculator() {
               <p className="field-error" id="defective-dates-error">
                 <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
                 {errors.dates}
-              </p>
-            ) : null}
-
-            {liveAssessment?.capped ? (
-              <p className="cap-note">
-                <CircleAlert size={13} strokeWidth={1.8} aria-hidden="true" />
-                This period is longer than the maximum chargeable period. The
-                assessment is limited to {MAX_DEFECTIVE_DAYS} days.
               </p>
             ) : null}
           </fieldset>
@@ -931,13 +912,11 @@ export function DefectiveMeterCalculator() {
                       : "Waiting for meter readings"}
                   </strong>
                 </div>
-                <span
-                  className={`basis-badge${
-                    liveAssessment?.capped ? " is-fallback" : ""
-                  }`}
-                >
-                  {liveBest ? (liveAssessment?.capped ? "Capped" : "Selected") : "—"}
-                </span>
+                {liveBest ? (
+                  <span className="basis-badge">Selected</span>
+                ) : (
+                  <span className="basis-badge">—</span>
+                )}
               </div>
 
               <p>
@@ -964,11 +943,9 @@ export function DefectiveMeterCalculator() {
                   </strong>
                 </div>
                 <div>
-                  <span>Chargeable days</span>
+                  <span>Complete periods</span>
                   <strong>
-                    {liveAssessment
-                      ? formatQuantity(liveAssessment.chargeableDays)
-                      : "—"}
+                    {liveRows.filter((row) => row.state === "valid").length}
                   </strong>
                 </div>
                 <div>
@@ -1189,13 +1166,13 @@ export function DefectiveMeterCalculator() {
                     estimate.unit
                   } assessed at ${formatQuantity(
                     estimate.assessment.perDayUnits,
-                  )} ${estimate.unit}/day over ${estimate.assessment.chargeableDays} chargeable days.`
+                  )} ${estimate.unit}/day over ${estimate.assessment.defectiveDays} days.`
                 : "Enter the defective period and meter readings to generate the assessed bill."}
             </p>
 
             <div className="estimate-meta">
               <div>
-                <span>Defective days</span>
+                <span>Days</span>
                 <strong>
                   {hasEstimate
                     ? formatQuantity(estimate.assessment.defectiveDays)
@@ -1203,12 +1180,14 @@ export function DefectiveMeterCalculator() {
                 </strong>
               </div>
               <div>
-                <span>Chargeable days</span>
+                <span>Per day</span>
                 <strong>
                   {hasEstimate
-                    ? formatQuantity(estimate.assessment.chargeableDays)
-                    : liveChargeableDays !== null
-                      ? formatQuantity(liveChargeableDays)
+                    ? `${formatQuantity(
+                        estimate.assessment.perDayUnits,
+                      )} ${estimate.unit}`
+                    : liveBest !== null
+                      ? `${formatQuantity(liveBest.perDay ?? 0)} ${shownUnit}`
                       : "—"}
                 </strong>
               </div>
@@ -1236,8 +1215,8 @@ export function DefectiveMeterCalculator() {
               <p>
                 {assessment
                   ? `Period ${assessment.selectedIndex + 1} · ${formatQuantity(
-                      assessment.chargeableDays,
-                    )} chargeable days at the highest per-day rate.`
+                      assessment.defectiveDays,
+                    )} days at the highest per-day rate.`
                   : "The highest per-day consumption from the reading periods is applied to the defective period."}
               </p>
             </div>
@@ -1405,9 +1384,6 @@ export function DefectiveMeterCalculator() {
               </p>
             </div>
           </div>
-          <span className="card-tag">
-            Cap · {MAX_DEFECTIVE_DAYS} days
-          </span>
         </div>
 
         {hasEstimate ? (
@@ -1485,9 +1461,9 @@ export function DefectiveMeterCalculator() {
                 </strong>
               </div>
               <div>
-                <span>Chargeable days</span>
+                <span>Days</span>
                 <strong>
-                  {formatQuantity(estimate.assessment.chargeableDays)}
+                  {formatQuantity(estimate.assessment.defectiveDays)}
                 </strong>
               </div>
               <div>
@@ -1499,10 +1475,8 @@ export function DefectiveMeterCalculator() {
             </div>
 
             <p className="assessment-footnote">
-              The highest per-day consumption is multiplied by the chargeable
-              days of the defective period. Charges are leviable for a maximum
-              of {MAX_DEFECTIVE_DAYS} days, so longer periods are billed for
-              that many days.
+              The highest per-day consumption is multiplied by every day of the
+              defective period.
             </p>
           </div>
         ) : (

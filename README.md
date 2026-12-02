@@ -8,9 +8,9 @@ working areas:
   automatic electricity duty, MC tax, 85% fixed-charge load and FPPCA.
 - **Defective meter** — an assessment calculator for defective, stuck, stopped
   or burnt meters under JERC clause 7.12. It derives per-day consumption from
-  meter readings over correctly metered periods, applies the highest per-day
-  rate to the defective period, and caps charges at 91 days (three billing
-  cycles). The case is saved in this browser until you clear it with New case.
+  meter readings over correctly metered periods and applies the highest per-day
+  rate to every day of the defective period, however long it is. The case is
+  saved in this browser until you clear it with New case.
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet
@@ -63,7 +63,7 @@ components/
   page-header.tsx
 lib/
   tariff.ts          Tariff periods, schedule, billing rules and calculations
-  defective.ts       JERC 7.12 defective-meter assessment and cycle cap
+  defective.ts       JERC 7.12 defective-meter assessment
   ledger.ts          Charged-entry storage, totals and validation
   consumer.ts        Consumer credential storage
   estimate.ts        To be charged inputs and last estimate storage

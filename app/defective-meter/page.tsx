@@ -14,10 +14,10 @@ export default function DefectiveMeterPage() {
       <PageHeader
         section="Sundry billing · 01A"
         title="Defective meter"
-        description="Enter the defective period and the meter readings for correctly metered periods. The highest per-day consumption is applied to the defective period, and charges are capped at 91 days."
+        description="Enter the defective period and the meter readings for correctly metered periods. The highest per-day consumption is applied to every day of the defective period."
         facts={[
           { label: "Assessment", value: "Per-day readings" },
-          { label: "Maximum", value: "91 days" },
+          { label: "Billing", value: "Full period" },
         ]}
       />
       <div className="workspace-stack">
