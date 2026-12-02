@@ -388,7 +388,8 @@ export default function GuidePage() {
               The <Link href="/already-charged">Already charged</Link> sheet
               records amounts that have already been billed. Add one row per
               billed period and fill the charge heads that apply: units, energy,
-              fixed, MC, ED, solar, FPPCA, others and allowance.
+              fixed, MC, ED, solar, FPPCA, others, late surcharges and
+              allowance.
             </p>
             <ul className="guide-list">
               <li>Blank amount fields count as zero.</li>
@@ -449,8 +450,8 @@ export default function GuidePage() {
                 </li>
                 <li>
                   A charge-wise table for units, energy, ED, MC, FPPCA, fixed,
-                  solar, others and allowance, with subtotal and grand net
-                  amount.
+                  solar, others, late surcharges and allowance, with subtotal
+                  and grand net amount.
                 </li>
                 <li>
                   The tariff-period calculation behind the estimate and the

@@ -286,6 +286,9 @@ export function NetSummaryDocument({
                       Others
                     </th>
                     <th scope="col" className="num">
+                      Late surcharges
+                    </th>
+                    <th scope="col" className="num">
                       Allowance
                     </th>
                   </tr>
@@ -319,6 +322,9 @@ export function NetSummaryDocument({
                       </td>
                       <td className="num">
                         {formatCurrency(numericValue(entry.others))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.late))}
                       </td>
                       <td className="num">
                         {formatCurrency(numericValue(entry.allowance))}

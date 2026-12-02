@@ -3824,12 +3824,16 @@ input[type="number"]::-webkit-inner-spin-button {
   width: 78px;
 }
 
+.col-late {
+  width: 96px;
+}
+
 .col-allowance {
   width: 88px;
 }
 
 .ledger-table {
-  min-width: 1232px;
+  min-width: 1328px;
 }
 
 .ledger-storage-error {
@@ -4652,6 +4656,10 @@ input[type="number"]::-webkit-inner-spin-button {
     width: 12%;
   }
 
+  .ledger-table .col-late {
+    width: 9%;
+  }
+
   .ledger-table .col-allowance {
     width: 8%;
   }
@@ -5040,7 +5048,8 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .ledger-table .col-units,
-  .ledger-table .col-others {
+  .ledger-table .col-others,
+  .ledger-table .col-late {
     width: 6%;
   }
 

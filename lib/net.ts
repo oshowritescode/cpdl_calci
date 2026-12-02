@@ -15,6 +15,7 @@ export interface ChargeBreakdown {
   fixed: number;
   solar: number;
   others: number;
+  late: number;
   allowance: number;
 }
 
@@ -40,6 +41,7 @@ export const NET_ROWS: {
   { key: "fixed", label: "Fixed charges" },
   { key: "solar", label: "Solar user charges" },
   { key: "others", label: "Others" },
+  { key: "late", label: "Late surcharges" },
   { key: "allowance", label: "Allowance" },
 ];
 
@@ -53,6 +55,7 @@ function emptyBreakdown(): ChargeBreakdown {
     fixed: 0,
     solar: 0,
     others: 0,
+    late: 0,
     allowance: 0,
   };
 }

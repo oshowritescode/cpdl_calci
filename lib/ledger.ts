@@ -13,6 +13,7 @@ export interface LedgerEntry {
   solar: string;
   fppca: string;
   others: string;
+  late: string;
   allowance: string;
 }
 
@@ -31,8 +32,9 @@ const FIELDS = [
   "others",
 ] as const;
 
-type StoredLedgerEntry = Omit<LedgerEntry, "allowance"> & {
+type StoredLedgerEntry = Omit<LedgerEntry, "allowance" | "late"> & {
   allowance?: string;
+  late?: string;
 };
 
 function isLedgerEntry(value: unknown): value is StoredLedgerEntry {
@@ -43,7 +45,8 @@ function isLedgerEntry(value: unknown): value is StoredLedgerEntry {
   return (
     typeof entry.id === "string" &&
     FIELDS.every((field) => typeof entry[field] === "string") &&
-    (entry.allowance === undefined || typeof entry.allowance === "string")
+    (entry.allowance === undefined || typeof entry.allowance === "string") &&
+    (entry.late === undefined || typeof entry.late === "string")
   );
 }
 
@@ -59,6 +62,7 @@ export function readLedger(): LedgerEntry[] {
 
     return parsed.filter(isLedgerEntry).map((entry) => ({
       ...entry,
+      late: typeof entry.late === "string" ? entry.late : "",
       allowance: typeof entry.allowance === "string" ? entry.allowance : "",
     }));
   } catch {
@@ -92,6 +96,7 @@ export const LEDGER_AMOUNT_FIELDS = [
   "solar",
   "fppca",
   "others",
+  "late",
   "allowance",
 ] as const;
 
@@ -123,6 +128,7 @@ export function ledgerTotals(entries: LedgerSnapshot[]) {
     solar: 0,
     fppca: 0,
     others: 0,
+    late: 0,
     allowance: 0,
     grand: 0,
   };
