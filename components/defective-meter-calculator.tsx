@@ -38,6 +38,7 @@ import {
   assessDefectiveConsumption,
   computeReadingRow,
   highestReadingRow,
+  readingPeriodLabel,
   type DefectiveAssessment,
   type ReadingRow,
   type ReadingRowResult,
@@ -206,12 +207,12 @@ function buildReport(
       if (row.state === "empty") return null;
 
       if (row.state === "invalid") {
-        return `Period ${index + 1}: ${dates} · ${row.message ?? "Incomplete"}`;
+        return `${readingPeriodLabel(index)}: ${dates} · ${row.message ?? "Incomplete"}`;
       }
 
       const selected = index === assessment.selectedIndex ? " (highest)" : "";
 
-      return `Period ${index + 1}: ${dates} · ${formatQuantity(
+      return `${readingPeriodLabel(index)}: ${dates} · ${formatQuantity(
         input ? Number(input.fromReading) : 0,
       )} → ${formatQuantity(
         input ? Number(input.toReading) : 0,
@@ -231,7 +232,7 @@ function buildReport(
     "",
     `Highest per-day consumption: ${formatQuantity(
       assessment.perDayUnits,
-    )} ${estimate.unit}/day (period ${assessment.selectedIndex + 1})`,
+    )} ${estimate.unit}/day (${readingPeriodLabel(assessment.selectedIndex)})`,
     `Defective days: ${assessment.defectiveDays}`,
     `Assessed consumption for the period: ${formatQuantity(estimate.units)} ${
       estimate.unit
@@ -572,6 +573,36 @@ export function DefectiveMeterCalculator() {
       total: nextEstimate.total,
       calculatedLoad: nextEstimate.calculatedLoad,
       segments: nextEstimate.segments,
+      defective: {
+        rows: liveAssessment.rows.flatMap((result, index) => {
+          const source = form.rows[index];
+
+          if (
+            result.state !== "valid" ||
+            result.days === null ||
+            result.units === null ||
+            result.perDay === null ||
+            !source
+          ) {
+            return [];
+          }
+
+          return [
+            {
+              label: readingPeriodLabel(index),
+              from: source.from,
+              to: source.to,
+              days: result.days,
+              units: result.units,
+              perDay: result.perDay,
+              selected: index === liveAssessment.selectedIndex,
+            },
+          ];
+        }),
+        perDayUnits: liveAssessment.perDayUnits,
+        defectiveDays: liveAssessment.defectiveDays,
+        assessedUnits: liveAssessment.assessedUnits,
+      },
       note: `Defective meter · ${formatQuantity(
         liveAssessment.perDayUnits,
       )} ${unit}/day`,
@@ -737,7 +768,7 @@ export function DefectiveMeterCalculator() {
               <table className="data-table reading-table assessment-table">
                 <thead>
                   <tr>
-                    <th scope="col">#</th>
+                    <th scope="col">Base period</th>
                     <th scope="col">From date</th>
                     <th scope="col" className="num">
                       From reading
@@ -770,7 +801,9 @@ export function DefectiveMeterCalculator() {
                         key={row.id}
                         className={selected ? "is-selected" : undefined}
                       >
-                        <td className="reading-index">{index + 1}</td>
+                        <td className="reading-base">
+                          {readingPeriodLabel(index)}
+                        </td>
                         <td>
                           <input
                             className="control"
@@ -779,7 +812,7 @@ export function DefectiveMeterCalculator() {
                             onChange={(event) =>
                               updateRow(row.id, "from", event.target.value)
                             }
-                            aria-label={`Period ${index + 1} from date`}
+                            aria-label={`${readingPeriodLabel(index)} from date`}
                           />
                         </td>
                         <td className="num">
@@ -798,7 +831,7 @@ export function DefectiveMeterCalculator() {
                               )
                             }
                             placeholder="0"
-                            aria-label={`Period ${index + 1} from reading`}
+                            aria-label={`${readingPeriodLabel(index)} from reading`}
                           />
                         </td>
                         <td>
@@ -809,7 +842,7 @@ export function DefectiveMeterCalculator() {
                             onChange={(event) =>
                               updateRow(row.id, "to", event.target.value)
                             }
-                            aria-label={`Period ${index + 1} to date`}
+                            aria-label={`${readingPeriodLabel(index)} to date`}
                           />
                         </td>
                         <td className="num">
@@ -828,7 +861,7 @@ export function DefectiveMeterCalculator() {
                               )
                             }
                             placeholder="0"
-                            aria-label={`Period ${index + 1} to reading`}
+                            aria-label={`${readingPeriodLabel(index)} to reading`}
                           />
                         </td>
                         <td className="num">
@@ -854,7 +887,7 @@ export function DefectiveMeterCalculator() {
                             type="button"
                             onClick={() => removeRow(row.id)}
                             disabled={form.rows.length <= 1}
-                            aria-label={`Remove period ${index + 1}`}
+                            aria-label={`Remove ${readingPeriodLabel(index)}`}
                           >
                             <Trash2
                               size={14}
@@ -889,7 +922,7 @@ export function DefectiveMeterCalculator() {
             {invalidRows.map(({ row, index }) => (
               <p className="field-error" key={row.rowId}>
                 <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
-                Period {index + 1}: {row.message ?? "Check this period."}
+                {readingPeriodLabel(index)}: {row.message ?? "Check this period."}
               </p>
             ))}
 
@@ -921,7 +954,7 @@ export function DefectiveMeterCalculator() {
 
               <p>
                 {liveBest && liveAssessment
-                  ? `Period ${liveAssessment.selectedIndex + 1}${
+                  ? `${readingPeriodLabel(liveAssessment.selectedIndex)}${
                       liveBest.units !== null && liveBest.days !== null
                         ? ` · ${formatQuantity(
                             liveBest.units,
@@ -1214,7 +1247,7 @@ export function DefectiveMeterCalculator() {
               </strong>
               <p>
                 {assessment
-                  ? `Period ${assessment.selectedIndex + 1} · ${formatQuantity(
+                  ? `${readingPeriodLabel(assessment.selectedIndex)} · ${formatQuantity(
                       assessment.defectiveDays,
                     )} days at the highest per-day rate.`
                   : "The highest per-day consumption from the reading periods is applied to the defective period."}
@@ -1392,8 +1425,8 @@ export function DefectiveMeterCalculator() {
               <table className="data-table assessment-table">
                 <thead>
                   <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Reading period</th>
+                    <th scope="col">Base period</th>
+                    <th scope="col">Metered period</th>
                     <th scope="col" className="num">
                       Days
                     </th>
@@ -1417,7 +1450,9 @@ export function DefectiveMeterCalculator() {
                         key={row.rowId}
                         className={selected ? "is-selected" : undefined}
                       >
-                        <td>{index + 1}</td>
+                        <td className="reading-base">
+                          {readingPeriodLabel(index)}
+                        </td>
                         <td>
                           {sourceRow && sourceRow.from && sourceRow.to
                             ? `${formatDate(sourceRow.from)} – ${formatDate(

@@ -4200,6 +4200,17 @@ input[type="number"]::-webkit-inner-spin-button {
   font-size: calc(11px * var(--font-scale));
 }
 
+.net-defective th,
+.net-defective td {
+  vertical-align: top;
+  white-space: normal;
+}
+
+.net-defective th:nth-child(1),
+.net-defective td:nth-child(1) {
+  min-width: 140px;
+}
+
 .net-empty {
   margin-top: 8px;
   color: var(--ink-500);
@@ -4339,6 +4350,15 @@ input[type="number"]::-webkit-inner-spin-button {
   @page {
     size: A4 landscape;
     margin: 10mm;
+  }
+
+  @page net-summary {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  .net-page {
+    page: net-summary;
   }
 
   :root,
@@ -5131,6 +5151,64 @@ input[type="number"]::-webkit-inner-spin-button {
     font-size: 9px;
   }
 
+  .net-page .table-wrap {
+    overflow: visible;
+  }
+
+  .net-charges {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .net-charges th:first-child,
+  .net-charges td:first-child {
+    width: 44%;
+  }
+
+  .net-charges th:not(:first-child),
+  .net-charges td:not(:first-child) {
+    width: 18.6%;
+  }
+
+  .net-charges th,
+  .net-charges td,
+  .net-defective th,
+  .net-defective td {
+    white-space: normal;
+  }
+
+  .net-defective {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 8px;
+  }
+
+  .net-defective th:nth-child(1),
+  .net-defective td:nth-child(1) {
+    width: 25%;
+  }
+
+  .net-defective th:nth-child(2),
+  .net-defective td:nth-child(2) {
+    width: 29%;
+  }
+
+  .net-ledger {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .net-ledger th,
+  .net-ledger td {
+    padding: 3px;
+    font-size: 6.5px;
+    white-space: normal;
+  }
+
+  .net-ledger th {
+    word-break: break-word;
+  }
+
   .net-compare thead th {
     background: var(--panel) !important;
     -webkit-print-color-adjust: exact;
@@ -5437,7 +5515,16 @@ input[type="number"]::-webkit-inner-spin-button {
 /* -------------------------------------------------------------------------- */
 
 .reading-table {
-  min-width: 760px;
+  min-width: 850px;
+}
+
+.reading-base {
+  min-width: 138px;
+  color: var(--ink-700);
+  font-size: calc(10.5px * var(--font-scale));
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .reading-table th {

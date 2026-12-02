@@ -138,7 +138,7 @@ export function NetSummaryDocument({
             <span>Positive = recover · Negative = excess already charged</span>
           </div>
           <div className="table-wrap">
-            <table className="data-table net-compare">
+            <table className="data-table net-compare net-charges">
               <thead>
                 <tr>
                   <th scope="col">Particulars</th>
@@ -251,8 +251,82 @@ export function NetSummaryDocument({
           )}
         </section>
 
+        {latest?.defective ? (
+          <section className="net-section">
+            <h3>2. Defective period assessment</h3>
+            <dl className="net-params">
+              <div>
+                <dt>Defective period</dt>
+                <dd>
+                  {formatDate(latest.from)} – {formatDate(latest.to)}
+                </dd>
+              </div>
+              <div>
+                <dt>Defective days</dt>
+                <dd>{formatQuantity(latest.defective.defectiveDays)}</dd>
+              </div>
+              <div>
+                <dt>Selected per-day consumption</dt>
+                <dd>
+                  {formatQuantity(latest.defective.perDayUnits)} {latest.unit}
+                  /day
+                </dd>
+              </div>
+              <div>
+                <dt>Assessed units</dt>
+                <dd>
+                  {formatQuantity(latest.defective.assessedUnits)} {latest.unit}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="table-wrap">
+              <table className="data-table net-compare net-defective">
+                <thead>
+                  <tr>
+                    <th scope="col">Base period</th>
+                    <th scope="col">Metered period</th>
+                    <th scope="col" className="num">
+                      Days
+                    </th>
+                    <th scope="col" className="num">
+                      Units
+                    </th>
+                    <th scope="col" className="num">
+                      Per day
+                    </th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {latest.defective.rows.map((row, index) => (
+                    <tr key={`${row.label}-${index}`}>
+                      <td>{row.label}</td>
+                      <td>
+                        {formatDate(row.from)} – {formatDate(row.to)}
+                      </td>
+                      <td className="num">{formatQuantity(row.days)}</td>
+                      <td className="num">{formatQuantity(row.units)}</td>
+                      <td className="num">{formatQuantity(row.perDay)}</td>
+                      <td>{row.selected ? "Highest" : "Complete"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <p className="net-empty">
+              The highest per-day consumption is applied to every day of the
+              defective period.
+            </p>
+          </section>
+        ) : null}
+
         <section className="net-section">
-          <h3>2. Already charged — entry-wise details</h3>
+          <h3>
+            {latest?.defective ? "3" : "2"}. Already charged — entry-wise
+            details
+          </h3>
           {visibleLedger.length > 0 ? (
             <div className="table-wrap">
               <table className="data-table net-ledger">
@@ -343,7 +417,7 @@ export function NetSummaryDocument({
         </section>
 
         <section className="net-section">
-          <h3>3. Net calculation</h3>
+          <h3>{latest?.defective ? "4" : "3"}. Net calculation</h3>
           <p className="net-formula">
             {formatCurrency(net.toBeTotal)} −{" "}
             {formatCurrency(net.alreadyTotal)} ={" "}

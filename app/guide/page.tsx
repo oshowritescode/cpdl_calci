@@ -233,9 +233,10 @@ export default function GuidePage() {
               Use the <Link href="/defective-meter">Defective meter</Link> page
               when the meter is defective, stuck, stopped or burnt. Enter the
               defective period first, then add the meter readings for each
-              correctly metered period you want to compare, such as the
-              previous-year corresponding period and the preceding three
-              months. Per-day consumption is calculated as{" "}
+              correctly metered period you want to compare. The first row is the{" "}
+              <strong>corresponding base period</strong> and the second is the{" "}
+              <strong>preceding base period</strong>. Per-day consumption is
+              calculated as{" "}
               <strong>
                 (to reading − from reading) ÷ number of days
               </strong>, and the highest per-day value is applied to every day of
@@ -452,6 +453,12 @@ export default function GuidePage() {
                   A charge-wise table for units, energy, ED, MC, FPPCA, fixed,
                   solar, others, late surcharges and allowance, with subtotal
                   and grand net amount.
+                </li>
+                <li>
+                  A defective period assessment section with the base-period
+                  readings, the selected per-day consumption and the assessed
+                  units, whenever the latest calculation was made on the
+                  defective meter page.
                 </li>
                 <li>
                   The tariff-period calculation behind the estimate and the

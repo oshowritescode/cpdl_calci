@@ -38,7 +38,25 @@ export interface HistoryEntry {
   subtype?: TariffSubtype;
   calculatedLoad?: number;
   segments?: BillSegment[];
+  defective?: HistoryDefective;
   note?: string;
+}
+
+export interface HistoryDefectiveRow {
+  label: string;
+  from: string;
+  to: string;
+  days: number;
+  units: number;
+  perDay: number;
+  selected: boolean;
+}
+
+export interface HistoryDefective {
+  rows: HistoryDefectiveRow[];
+  perDayUnits: number;
+  defectiveDays: number;
+  assessedUnits: number;
 }
 
 export type HistorySnapshot = Omit<HistoryEntry, "id" | "createdAt">;
@@ -94,6 +112,36 @@ function isBillSegment(value: unknown): value is BillSegment {
   );
 }
 
+function isDefectiveRow(value: unknown): value is HistoryDefectiveRow {
+  if (!value || typeof value !== "object") return false;
+
+  const row = value as Record<string, unknown>;
+
+  return (
+    typeof row.label === "string" &&
+    typeof row.from === "string" &&
+    typeof row.to === "string" &&
+    isNumber(row.days) &&
+    isNumber(row.units) &&
+    isNumber(row.perDay) &&
+    typeof row.selected === "boolean"
+  );
+}
+
+function isDefective(value: unknown): value is HistoryDefective {
+  if (!value || typeof value !== "object") return false;
+
+  const defective = value as Record<string, unknown>;
+
+  return (
+    Array.isArray(defective.rows) &&
+    defective.rows.every(isDefectiveRow) &&
+    isNumber(defective.perDayUnits) &&
+    isNumber(defective.defectiveDays) &&
+    isNumber(defective.assessedUnits)
+  );
+}
+
 function isHistoryEntry(value: unknown): value is HistoryEntry {
   if (!value || typeof value !== "object") return false;
 
@@ -131,6 +179,7 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
       isNumber(entry.calculatedLoad)) &&
     (entry.segments === undefined ||
       (Array.isArray(entry.segments) && entry.segments.every(isBillSegment))) &&
+    (entry.defective === undefined || isDefective(entry.defective)) &&
     (entry.note === undefined || typeof entry.note === "string")
   );
 }
@@ -193,6 +242,8 @@ function isSameCalculation(
     (entry.fppcaPercent ?? 0) === (snapshot.fppcaPercent ?? 0) &&
     entry.edRate === snapshot.edRate &&
     (entry.subtype ?? "default") === (snapshot.subtype ?? "default") &&
+    JSON.stringify(entry.defective ?? null) ===
+      JSON.stringify(snapshot.defective ?? null) &&
     (entry.note ?? "") === (snapshot.note ?? "")
   );
 }

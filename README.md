@@ -14,7 +14,9 @@ working areas:
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet
-  charge head by charge head and prints a net statement.
+  charge head by charge head, includes the defective period assessment when the
+  latest calculation came from the defective meter page, and prints a portrait
+  net statement.
 - **History** — automatically saved estimates from this browser, with
   expandable calculations, PDF printing and individual or bulk removal.
 

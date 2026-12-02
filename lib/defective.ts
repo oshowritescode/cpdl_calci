@@ -13,6 +13,12 @@ import { billingDays } from "@/lib/tariff";
  */
 export const MAX_READING_ROWS = 8;
 
+export function readingPeriodLabel(index: number): string {
+  if (index === 0) return "Corresponding base period";
+  if (index === 1) return "Preceding base period";
+  return `Additional base period ${index + 1}`;
+}
+
 export interface ReadingRow {
   id: string;
   from: string;
