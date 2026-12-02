@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ConsumerDetailsCard } from "@/components/consumer-details";
-import { MeterModeSwitch } from "@/components/meter-mode-switch";
 import { TariffCalculator } from "@/components/tariff-calculator";
 
 export const metadata: Metadata = {
@@ -23,7 +22,6 @@ export default function ToBeChargedPage() {
         ]}
       />
       <div className="workspace-stack">
-        <MeterModeSwitch />
         <ConsumerDetailsCard />
         <TariffCalculator />
       </div>

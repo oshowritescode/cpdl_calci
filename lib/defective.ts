@@ -1,196 +1,179 @@
-import { FIXED_CHARGE_MONTH } from "@/lib/tariff";
+import { FIXED_CHARGE_MONTH, billingDays } from "@/lib/tariff";
 
 /**
  * JERC (Electricity Supply Code) Regulations, 2018 — clause 7.12.
  *
- * A defective, stuck, stopped or burnt meter is billed on the higher of:
- *   1. monthly consumption of the corresponding month of the previous year;
- *   2. average monthly consumption of the immediately preceding three months.
+ * A defective, stuck, stopped or burnt meter is assessed from correctly
+ * metered periods. For every period the per-day consumption is
  *
- * If neither basis is available, the average consumption of the period the
- * meter worked correctly during the last six months is used. Charges are
- * limited to three billing cycles.
+ *   (to reading − from reading) ÷ number of days
+ *
+ * and the highest per-day rate is applied to the defective period. Charges
+ * are limited to three billing cycles.
  */
 export const MAX_DEFECTIVE_CYCLES = 3;
-export const MAX_DEFECTIVE_DAYS = Math.ceil(
+export const MAX_DEFECTIVE_DAYS = Math.floor(
   MAX_DEFECTIVE_CYCLES * FIXED_CHARGE_MONTH,
 );
+export const MAX_READING_ROWS = 8;
 
-export type AssessmentSource =
-  | "previous-year"
-  | "three-month-average"
-  | "six-month-fallback";
-
-export interface DefectiveAssessmentInput {
-  previousYear: string;
-  precedingThree: string[];
-  fallbackSix: string[];
+export interface ReadingRow {
+  id: string;
+  from: string;
+  to: string;
+  fromReading: string;
+  toReading: string;
 }
 
-export interface AssessmentCandidate {
-  source: AssessmentSource;
-  label: string;
-  monthlyUnits: number | null;
-  available: boolean;
-  detail: string;
+export type ReadingRowState = "empty" | "invalid" | "valid";
+
+export interface ReadingRowResult {
+  rowId: string;
+  state: ReadingRowState;
+  days: number | null;
+  units: number | null;
+  perDay: number | null;
+  message: string | null;
 }
 
 export interface DefectiveAssessment {
-  previousYear: number | null;
-  threeMonthAverage: number | null;
-  threeMonthCount: number;
-  fallbackAverage: number | null;
-  fallbackCount: number;
-  monthlyUnits: number;
-  source: AssessmentSource;
-  basisLabel: string;
-  basisDetail: string;
-  candidates: AssessmentCandidate[];
-  usedFallback: boolean;
+  rows: ReadingRowResult[];
+  selectedIndex: number;
+  selectedRowId: string;
+  perDayUnits: number;
+  defectiveDays: number;
+  chargeableDays: number;
+  capped: boolean;
+  assessedUnits: number;
 }
 
-function parseUnits(value: string): number | null {
+function parseReading(value: string): number | null {
   const trimmed = value.trim();
   if (trimmed === "") return null;
 
   const parsed = Number(trimmed);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
-function average(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+function rowResult(
+  rowId: string,
+  state: ReadingRowState,
+  message: string | null,
+  values: Partial<Pick<ReadingRowResult, "days" | "units" | "perDay">> = {},
+): ReadingRowResult {
+  return {
+    rowId,
+    state,
+    days: values.days ?? null,
+    units: values.units ?? null,
+    perDay: values.perDay ?? null,
+    message,
+  };
 }
 
-export function isInvalidConsumptionValue(value: string): boolean {
-  if (value.trim() === "") return false;
-  const parsed = Number(value);
-  return !Number.isFinite(parsed) || parsed < 0;
+export function computeReadingRow(row: ReadingRow): ReadingRowResult {
+  const allEmpty =
+    row.from === "" &&
+    row.to === "" &&
+    row.fromReading.trim() === "" &&
+    row.toReading.trim() === "";
+
+  if (allEmpty) {
+    return rowResult(row.id, "empty", null);
+  }
+
+  if (!row.from || !row.to) {
+    return rowResult(row.id, "invalid", "Select both the from and to dates.");
+  }
+
+  const fromReading = parseReading(row.fromReading);
+  const toReading = parseReading(row.toReading);
+
+  if (fromReading === null || toReading === null) {
+    return rowResult(row.id, "invalid", "Enter both meter readings.");
+  }
+
+  if (fromReading < 0 || toReading < 0) {
+    return rowResult(row.id, "invalid", "Readings must be zero or more.");
+  }
+
+  const days = billingDays(row.from, row.to);
+
+  if (days === null) {
+    return rowResult(row.id, "invalid", "Enter valid reading dates.");
+  }
+
+  if (days <= 0) {
+    return rowResult(
+      row.id,
+      "invalid",
+      "The to date must be after the from date.",
+    );
+  }
+
+  if (toReading < fromReading) {
+    return rowResult(
+      row.id,
+      "invalid",
+      "The to reading must not be less than the from reading.",
+    );
+  }
+
+  const units = toReading - fromReading;
+
+  return rowResult(row.id, "valid", null, {
+    days,
+    units,
+    perDay: units / days,
+  });
 }
 
-export function chargeableCycles(days: number): number {
+export function highestReadingRow(
+  results: ReadingRowResult[],
+): ReadingRowResult | null {
+  let best: ReadingRowResult | null = null;
+
+  for (const result of results) {
+    if (result.state !== "valid" || result.perDay === null) continue;
+
+    if (best === null || (best.perDay ?? 0) < result.perDay) {
+      best = result;
+    }
+  }
+
+  return best;
+}
+
+export function chargeableDays(days: number): number {
   if (!Number.isFinite(days) || days <= 0) return 0;
-  return Math.min(days / FIXED_CHARGE_MONTH, MAX_DEFECTIVE_CYCLES);
-}
-
-export function assessedUnitsForPeriod(
-  monthlyUnits: number,
-  days: number,
-): number {
-  const units = monthlyUnits * chargeableCycles(days);
-  return Math.round(units * 100) / 100;
+  return Math.min(days, MAX_DEFECTIVE_DAYS);
 }
 
 export function assessDefectiveConsumption(
-  input: DefectiveAssessmentInput,
+  rows: ReadingRow[],
+  defectiveDays: number,
 ): DefectiveAssessment | null {
-  const previousYear = parseUnits(input.previousYear);
+  if (!Number.isFinite(defectiveDays) || defectiveDays <= 0) return null;
 
-  const threeValues = input.precedingThree.map(parseUnits);
-  const threeMonthCount = threeValues.filter(
-    (value) => value !== null,
-  ).length;
-  const threeMonthAverage =
-    threeMonthCount === 3
-      ? average(threeValues as number[])
-      : null;
+  const results = rows.map(computeReadingRow);
+  const selected = highestReadingRow(results);
 
-  const fallbackValues = input.fallbackSix
-    .map(parseUnits)
-    .filter((value): value is number => value !== null);
-  const fallbackAverage = average(fallbackValues);
+  if (selected === null || selected.perDay === null) return null;
 
-  let source: AssessmentSource | null = null;
-  let monthlyUnits: number | null = null;
-
-  if (previousYear !== null || threeMonthAverage !== null) {
-    if (previousYear !== null && threeMonthAverage !== null) {
-      if (previousYear >= threeMonthAverage) {
-        source = "previous-year";
-        monthlyUnits = previousYear;
-      } else {
-        source = "three-month-average";
-        monthlyUnits = threeMonthAverage;
-      }
-    } else if (previousYear !== null) {
-      source = "previous-year";
-      monthlyUnits = previousYear;
-    } else {
-      source = "three-month-average";
-      monthlyUnits = threeMonthAverage;
-    }
-  } else if (fallbackAverage !== null) {
-    source = "six-month-fallback";
-    monthlyUnits = fallbackAverage;
-  }
-
-  if (source === null || monthlyUnits === null) return null;
-
-  const bothPrimaryAvailable =
-    previousYear !== null && threeMonthAverage !== null;
-
-  const basisLabel =
-    source === "previous-year"
-      ? "Corresponding month, previous year"
-      : source === "three-month-average"
-        ? "Average of preceding three months"
-        : "Average of last six correct months";
-
-  const basisDetail =
-    source === "six-month-fallback"
-      ? "Neither previous-year nor complete three-month data was available. The average of correctly working months in the last six is used."
-      : bothPrimaryAvailable
-        ? "The higher of the previous-year month and the preceding three-month average is used."
-        : source === "previous-year"
-          ? "The previous-year corresponding month is available; the three-month average is not complete."
-          : "The preceding three-month average is available; the previous-year month is not entered.";
-
-  const candidates: AssessmentCandidate[] = [
-    {
-      source: "previous-year",
-      label: "Corresponding month, previous year",
-      monthlyUnits: previousYear,
-      available: previousYear !== null,
-      detail:
-        previousYear !== null
-          ? "Same month from the previous year."
-          : "Not entered.",
-    },
-    {
-      source: "three-month-average",
-      label: "Average of preceding three months",
-      monthlyUnits: threeMonthAverage,
-      available: threeMonthAverage !== null,
-      detail:
-        threeMonthAverage !== null
-          ? "All three preceding months entered."
-          : `${threeMonthCount} of 3 months entered — all three are required.`,
-    },
-    {
-      source: "six-month-fallback",
-      label: "Average of last six correct months",
-      monthlyUnits: fallbackAverage,
-      available: fallbackAverage !== null,
-      detail:
-        fallbackAverage !== null
-          ? `${fallbackValues.length} correctly working month${
-              fallbackValues.length === 1 ? "" : "s"
-            } entered.`
-          : "No correctly working months entered.",
-    },
-  ];
+  const selectedIndex = results.findIndex(
+    (result) => result.rowId === selected.rowId,
+  );
+  const chargeable = chargeableDays(defectiveDays);
+  const assessedUnits = Math.round(selected.perDay * chargeable * 100) / 100;
 
   return {
-    previousYear,
-    threeMonthAverage,
-    threeMonthCount,
-    fallbackAverage,
-    fallbackCount: fallbackValues.length,
-    monthlyUnits,
-    source,
-    basisLabel,
-    basisDetail,
-    candidates,
-    usedFallback: source === "six-month-fallback",
+    rows: results,
+    selectedIndex,
+    selectedRowId: selected.rowId,
+    perDayUnits: selected.perDay,
+    defectiveDays,
+    chargeableDays: chargeable,
+    capped: defectiveDays > chargeable,
+    assessedUnits,
   };
 }

@@ -11,13 +11,16 @@ import {
   CircleCheck,
   Copy,
   Info,
+  Plus,
   Printer,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 import {
   FIXED_LOAD_FACTOR,
   TARIFFS,
   TARIFF_GROUPS,
+  addDays,
   billingDays,
   calculateBill,
   getDefaultSubtype,
@@ -31,13 +34,15 @@ import {
   type TariffSubtype,
 } from "@/lib/tariff";
 import {
-  MAX_DEFECTIVE_CYCLES,
   MAX_DEFECTIVE_DAYS,
-  assessedUnitsForPeriod,
+  MAX_READING_ROWS,
   assessDefectiveConsumption,
-  chargeableCycles,
-  isInvalidConsumptionValue,
+  chargeableDays,
+  computeReadingRow,
+  highestReadingRow,
   type DefectiveAssessment,
+  type ReadingRow,
+  type ReadingRowResult,
 } from "@/lib/defective";
 import {
   formatCurrency,
@@ -54,11 +59,9 @@ import {
 } from "@/lib/consumer";
 
 interface FormState {
-  previousYear: string;
-  threeMonths: string[];
-  fallbackMonths: string[];
   from: string;
   to: string;
+  rows: ReadingRow[];
   category: TariffKey;
   subtype: TariffSubtype;
   load: string;
@@ -67,22 +70,17 @@ interface FormState {
 
 interface FormErrors {
   dates?: string;
-  assessment?: string;
+  readings?: string;
   load?: string;
   fppcaPercent?: string;
 }
 
-type ScalarField =
-  | "previousYear"
-  | "from"
-  | "to"
-  | "load"
-  | "fppcaPercent";
+type ScalarField = "from" | "to" | "load" | "fppcaPercent";
+type ReadingField = "from" | "to" | "fromReading" | "toReading";
 
 interface Estimate extends BillResult {
   units: number;
   load: number;
-  cycles: number;
   assessment: DefectiveAssessment;
 }
 
@@ -94,12 +92,14 @@ interface StatusState {
   message: string;
 }
 
+function emptyRow(id: string): ReadingRow {
+  return { id, from: "", to: "", fromReading: "", toReading: "" };
+}
+
 const INITIAL_FORM: FormState = {
-  previousYear: "",
-  threeMonths: ["", "", ""],
-  fallbackMonths: ["", "", "", "", "", ""],
   from: "",
   to: "",
+  rows: [emptyRow("period-1"), emptyRow("period-2")],
   category: "LTDS-II",
   subtype: getDefaultSubtype("LTDS-II"),
   load: "5",
@@ -109,80 +109,170 @@ const INITIAL_FORM: FormState = {
 const INITIAL_STATUS: StatusState = {
   tone: "idle",
   message:
-    "Enter the available consumption history and the defective billing period, then calculate the assessed bill.",
+    "Enter the defective period and the available meter readings, then calculate the assessed bill.",
 };
 
-const THREE_MONTH_LABELS = ["3 months ago", "2 months ago", "Last month"];
-const FALLBACK_LABELS = [
-  "Month 1 (oldest)",
-  "Month 2",
-  "Month 3",
-  "Month 4",
-  "Month 5",
-  "Month 6 (latest)",
-];
+const DRAFT_KEY = "cpdl-defective-draft-v1";
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function readDraft(): FormState | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+
+    const data = parsed as Record<string, unknown>;
+    const category = data.category;
+
+    if (typeof category !== "string" || !(category in TARIFFS)) return null;
+    if (!Array.isArray(data.rows) || data.rows.length === 0) return null;
+
+    const rows = data.rows.slice(0, MAX_READING_ROWS).map((value, index) => {
+      const row =
+        typeof value === "object" && value !== null
+          ? (value as Record<string, unknown>)
+          : {};
+
+      return {
+        id: asString(row.id, `period-${index + 1}`),
+        from: asString(row.from),
+        to: asString(row.to),
+        fromReading: asString(row.fromReading),
+        toReading: asString(row.toReading),
+      };
+    });
+
+    return {
+      from: asString(data.from),
+      to: asString(data.to),
+      rows,
+      category: category as TariffKey,
+      subtype: asString(
+        data.subtype,
+        getDefaultSubtype(category as TariffKey),
+      ) as TariffSubtype,
+      load: asString(data.load, INITIAL_FORM.load),
+      fppcaPercent: asString(data.fppcaPercent, INITIAL_FORM.fppcaPercent),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function nextRowNumber(rows: ReadingRow[]): number {
+  let max = rows.length;
+
+  for (const row of rows) {
+    const match = /^period-(\d+)$/.exec(row.id);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+
+  return max + 1;
+}
 
 function parseAmount(value: string): number {
   return value.trim() === "" ? 0 : Number(value);
 }
 
+interface ReportSource {
+  from: string;
+  to: string;
+  rows: ReadingRow[];
+}
+
 function buildReport(
   estimate: Estimate,
-  dates: { from: string; to: string },
+  source: ReportSource,
   fppcaPercent: number,
 ): string {
   const config = TARIFFS[estimate.category];
   const fixedUnit =
     config.fixedBasis === "connection" ? "connection" : config.fixedBasis;
   const assessment = estimate.assessment;
+
+  const readingLines = assessment.rows
+    .map((row, index) => {
+      const input = source.rows[index];
+      const dates =
+        input && input.from && input.to
+          ? `${formatDate(input.from)} to ${formatDate(input.to)}`
+          : "dates not entered";
+
+      if (row.state === "empty") return null;
+
+      if (row.state === "invalid") {
+        return `Period ${index + 1}: ${dates} · ${row.message ?? "Incomplete"}`;
+      }
+
+      const selected = index === assessment.selectedIndex ? " (highest)" : "";
+
+      return `Period ${index + 1}: ${dates} · ${formatQuantity(
+        input ? Number(input.fromReading) : 0,
+      )} → ${formatQuantity(
+        input ? Number(input.toReading) : 0,
+      )} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
+        row.days ?? 0,
+      )} days = ${formatQuantity(row.perDay ?? 0)} ${estimate.unit}/day${selected}`;
+    })
+    .filter((line): line is string => line !== null);
+
   const lines = [
     "CPDL — DEFECTIVE METER ASSESSMENT",
     "Rule: JERC Electricity Supply Code Regulations, 2018 — clause 7.12",
-    `Billing period: ${dates.from} to ${dates.to}`,
-    `Billing days: ${estimate.days}`,
-    `Chargeable cycles (maximum ${MAX_DEFECTIVE_CYCLES}): ${formatQuantity(estimate.cycles)}`,
+    `Defective period: ${formatDate(source.from)} to ${formatDate(source.to)}`,
     "",
-    "ASSESSMENT",
-    `Previous-year corresponding month: ${
-      assessment.previousYear === null
-        ? "Not available"
-        : `${formatQuantity(assessment.previousYear)} ${estimate.unit}`
+    "READING PERIODS",
+    ...readingLines,
+    "",
+    `Highest per-day consumption: ${formatQuantity(
+      assessment.perDayUnits,
+    )} ${estimate.unit}/day (period ${assessment.selectedIndex + 1})`,
+    `Defective days: ${assessment.defectiveDays}`,
+    `Chargeable days (maximum ${MAX_DEFECTIVE_DAYS}): ${formatQuantity(
+      assessment.chargeableDays,
+    )}`,
+    `Assessed consumption for the period: ${formatQuantity(estimate.units)} ${
+      estimate.unit
     }`,
-    `Preceding three-month average: ${
-      assessment.threeMonthAverage === null
-        ? "Not available"
-        : `${formatQuantity(assessment.threeMonthAverage)} ${estimate.unit}`
-    }`,
-    `Last six correct-month average: ${
-      assessment.fallbackAverage === null
-        ? "Not available"
-        : `${formatQuantity(assessment.fallbackAverage)} ${estimate.unit}`
-    }`,
-    `Selected basis: ${assessment.basisLabel}`,
-    `Assessed monthly consumption: ${formatQuantity(assessment.monthlyUnits)} ${estimate.unit}`,
-    `Assessed consumption for the period: ${formatQuantity(estimate.units)} ${estimate.unit}`,
     "",
     `Category: ${estimate.category}`,
     `Tariff subtype: ${getSubtypeLabel(estimate.category, estimate.subtype)}`,
-    `${getLoadLabel(config)}: ${formatQuantity(estimate.load)} ${getLoadUnit(config)}`,
-    `Calculated load (${FIXED_LOAD_FACTOR * 100}%): ${formatQuantity(estimate.calculatedLoad)} ${getLoadUnit(config)}`,
+    `${getLoadLabel(config)}: ${formatQuantity(estimate.load)} ${getLoadUnit(
+      config,
+    )}`,
+    `Calculated load (${FIXED_LOAD_FACTOR * 100}%): ${formatQuantity(
+      estimate.calculatedLoad,
+    )} ${getLoadUnit(config)}`,
     "",
     "ENERGY CHARGES",
     ...estimate.rows.map(
       (row) =>
-        `${row.label}: ${formatQuantity(row.units)} × ${formatCurrency(row.rate)} = ${formatCurrency(row.amount)}`,
+        `${row.label}: ${formatQuantity(row.units)} × ${formatCurrency(
+          row.rate,
+        )} = ${formatCurrency(row.amount)}`,
     ),
     `Energy charges: ${formatCurrency(estimate.energy)}`,
     "",
     "OTHER CHARGES",
     `Electricity duty: ${formatCurrency(estimate.ed)}`,
-    `MC tax: ${formatCurrency(estimate.mc)}`,
-    `Fixed charges (${formatCurrency(config.fixed)} / ${fixedUnit} / month): ${formatCurrency(estimate.fixed)}`,
-    `FPPCA (${formatQuantity(fppcaPercent)}% of energy + fixed charges): ${formatCurrency(estimate.fppca)}`,
+    `MC: ${formatCurrency(estimate.mc)}`,
+    `Fixed charges (${formatCurrency(config.fixed)} / ${fixedUnit} / month): ${formatCurrency(
+      estimate.fixed,
+    )}`,
+    `FPPCA (${formatQuantity(fppcaPercent)}% of energy + fixed charges): ${formatCurrency(
+      estimate.fppca,
+    )}`,
     "",
     `APPROXIMATE TOTAL: ${formatCurrency(estimate.total)}`,
     "",
-    "JERC 7.12 limits defective-meter charges to three billing cycles. The Licensee must replace the meter within this period; no bill can be raised beyond three months.",
+    "JERC 7.12 limits defective-meter charges to three billing cycles (91 days). The Licensee must replace the meter within this period; no bill can be raised beyond that period.",
     "Estimate only. Verify the applicable tariff order and SOP before official billing.",
   ];
 
@@ -201,6 +291,9 @@ export function DefectiveMeterCalculator() {
   const reportRef = useRef("");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formRef = useRef<FormState>(INITIAL_FORM);
+  const nextRowId = useRef(3);
+  const hadDraft = useRef(false);
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => {
     formRef.current = form;
@@ -213,12 +306,42 @@ export function DefectiveMeterCalculator() {
   }, []);
 
   useEffect(() => {
-    const { load } = readConsumer();
+    const draft = readDraft();
 
-    if (load.trim() !== "") {
-      const nextForm = { ...formRef.current, load };
-      formRef.current = nextForm;
-      setForm(nextForm);
+    if (draft) {
+      hadDraft.current = true;
+      formRef.current = draft;
+      nextRowId.current = nextRowNumber(draft.rows);
+      setForm(draft);
+      setStatus({
+        tone: "idle",
+        message:
+          "Restored the values from your last case. Use New case to clear them.",
+      });
+    }
+
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+    } catch {
+      // Draft persistence is best effort.
+    }
+  }, [form, restored]);
+
+  useEffect(() => {
+    if (!hadDraft.current) {
+      const { load } = readConsumer();
+
+      if (load.trim() !== "") {
+        const nextForm = { ...formRef.current, load };
+        formRef.current = nextForm;
+        setForm(nextForm);
+      }
     }
 
     function syncConsumerLoad() {
@@ -244,29 +367,35 @@ export function DefectiveMeterCalculator() {
   const loadUnit = getLoadUnit(config);
   const loadLabel = getLoadLabel(config);
   const subtypeOptions = getSubtypeOptions(form.category);
+
   const liveDays = billingDays(form.from, form.to);
-  const liveCycles =
-    liveDays !== null && liveDays > 0 ? chargeableCycles(liveDays) : null;
+  const liveChargeableDays =
+    liveDays !== null && liveDays > 0 ? chargeableDays(liveDays) : null;
   const liveLoad = form.load.trim() === "" ? null : parseAmount(form.load);
   const visibleCalculatedLoad =
     liveLoad !== null && Number.isFinite(liveLoad) && liveLoad >= 0
       ? liveLoad * FIXED_LOAD_FACTOR
       : null;
 
-  const liveAssessment = useMemo(
-    () =>
-      assessDefectiveConsumption({
-        previousYear: form.previousYear,
-        precedingThree: form.threeMonths,
-        fallbackSix: form.fallbackMonths,
-      }),
-    [form.previousYear, form.threeMonths, form.fallbackMonths],
+  const liveRows = useMemo(
+    () => form.rows.map(computeReadingRow),
+    [form.rows],
   );
 
-  const liveUnits =
-    liveAssessment !== null && liveDays !== null && liveDays > 0
-      ? assessedUnitsForPeriod(liveAssessment.monthlyUnits, liveDays)
-      : null;
+  const liveBest = useMemo(() => highestReadingRow(liveRows), [liveRows]);
+
+  const liveAssessment = useMemo(
+    () =>
+      liveDays !== null && liveDays > 0
+        ? assessDefectiveConsumption(form.rows, liveDays)
+        : null,
+    [form.rows, liveDays],
+  );
+
+  const liveUnits = liveAssessment ? liveAssessment.assessedUnits : null;
+  const invalidRows = liveRows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.state === "invalid");
 
   function clearCopyTimer() {
     if (copyTimer.current) {
@@ -299,17 +428,33 @@ export function DefectiveMeterCalculator() {
     clearCalculatedState();
   }
 
-  function updateThreeMonth(index: number, value: string) {
-    const nextMonths = [...form.threeMonths];
-    nextMonths[index] = value;
-    setForm({ ...form, threeMonths: nextMonths });
+  function updateRow(id: string, field: ReadingField, value: string) {
+    setForm({
+      ...form,
+      rows: form.rows.map((row) =>
+        row.id === id ? { ...row, [field]: value } : row,
+      ),
+    });
     clearCalculatedState();
   }
 
-  function updateFallbackMonth(index: number, value: string) {
-    const nextMonths = [...form.fallbackMonths];
-    nextMonths[index] = value;
-    setForm({ ...form, fallbackMonths: nextMonths });
+  function addRow() {
+    if (form.rows.length >= MAX_READING_ROWS) return;
+
+    setForm({
+      ...form,
+      rows: [...form.rows, emptyRow(`period-${nextRowId.current++}`)],
+    });
+    clearCalculatedState();
+  }
+
+  function removeRow(id: string) {
+    if (form.rows.length <= 1) return;
+
+    setForm({
+      ...form,
+      rows: form.rows.filter((row) => row.id !== id),
+    });
     clearCalculatedState();
   }
 
@@ -328,6 +473,7 @@ export function DefectiveMeterCalculator() {
   }
 
   function handleReset() {
+    nextRowId.current = 3;
     setForm(INITIAL_FORM);
     clearCalculatedState();
   }
@@ -346,22 +492,14 @@ export function DefectiveMeterCalculator() {
       nextErrors.dates = "Enter valid billing dates.";
     } else if (days <= 0) {
       nextErrors.dates = "The to date must be after the from date.";
-    } else if (days > MAX_DEFECTIVE_DAYS) {
-      nextErrors.dates = `JERC 7.12 limits defective-meter billing to ${MAX_DEFECTIVE_CYCLES} billing cycles (about ${MAX_DEFECTIVE_DAYS} days). Shorten the period.`;
     }
 
-    const invalidAssessmentField = [
-      form.previousYear,
-      ...form.threeMonths,
-      ...form.fallbackMonths,
-    ].some(isInvalidConsumptionValue);
-
-    if (invalidAssessmentField) {
-      nextErrors.assessment =
-        "Consumption values must be zero or more. Remove any negatives.";
-    } else if (liveAssessment === null) {
-      nextErrors.assessment =
-        "Enter the previous-year month, all three preceding months, or at least one correctly working month from the last six.";
+    if (invalidRows.length > 0) {
+      nextErrors.readings =
+        "Fix the highlighted reading periods, or clear the rows that are not needed.";
+    } else if (liveBest === null) {
+      nextErrors.readings =
+        "Enter at least one complete reading period: both dates and both meter readings.";
     }
 
     if (form.load.trim() === "" || !Number.isFinite(load) || load < 0) {
@@ -373,7 +511,12 @@ export function DefectiveMeterCalculator() {
         "Enter a valid FPPCA percentage (negative values are allowed).";
     }
 
-    if (Object.keys(nextErrors).length > 0 || liveAssessment === null) {
+    if (
+      Object.keys(nextErrors).length > 0 ||
+      liveAssessment === null ||
+      days === null ||
+      days <= 0
+    ) {
       setErrors(nextErrors);
       setEstimate(null);
       setCopyState("idle");
@@ -381,23 +524,21 @@ export function DefectiveMeterCalculator() {
       setStatus({
         tone: "error",
         message: nextErrors.dates
-          ? "Check the highlighted billing period and try again."
-          : nextErrors.assessment
-            ? "Enter enough consumption history to select an assessment basis."
+          ? "Check the highlighted defective period and try again."
+          : nextErrors.readings
+            ? "Check the highlighted reading periods and try again."
             : "Check the highlighted fields and try again.",
       });
       return;
     }
 
-    if (days === null || days <= 0) return;
-
-    const cycles = chargeableCycles(days);
-    const units = assessedUnitsForPeriod(liveAssessment.monthlyUnits, days);
+    const billableDays = liveAssessment.chargeableDays;
+    const billingTo = addDays(form.from, billableDays);
 
     const calculated = calculateBill(form.category, {
       from: form.from,
-      to: form.to,
-      units,
+      to: billingTo,
+      units: liveAssessment.assessedUnits,
       load,
       fppcaPercent,
       subtype: form.subtype,
@@ -405,19 +546,21 @@ export function DefectiveMeterCalculator() {
 
     const nextEstimate: Estimate = {
       ...calculated,
-      units,
+      units: liveAssessment.assessedUnits,
       load,
-      cycles,
       assessment: liveAssessment,
     };
 
-    const effectiveEdRate = units > 0 ? calculated.ed / units : 0;
+    const effectiveEdRate =
+      liveAssessment.assessedUnits > 0
+        ? calculated.ed / liveAssessment.assessedUnits
+        : 0;
 
     const saveStatus = saveCalculation({
       category: nextEstimate.category,
       subtype: nextEstimate.subtype,
       from: form.from,
-      to: form.to,
+      to: billingTo,
       days: nextEstimate.days,
       units: nextEstimate.units,
       load: nextEstimate.load,
@@ -436,7 +579,9 @@ export function DefectiveMeterCalculator() {
       total: nextEstimate.total,
       calculatedLoad: nextEstimate.calculatedLoad,
       segments: nextEstimate.segments,
-      note: `Defective meter · ${liveAssessment.basisLabel}`,
+      note: `Defective meter · ${formatQuantity(
+        liveAssessment.perDayUnits,
+      )} ${unit}/day`,
     });
 
     setEstimate(nextEstimate);
@@ -447,17 +592,26 @@ export function DefectiveMeterCalculator() {
       tone: "success",
       message:
         saveStatus === "unavailable"
-          ? `Assessed ${formatQuantity(units)} ${nextEstimate.unit} for ${formatQuantity(cycles)} billing cycles. The result could not be saved to browser history.`
+          ? `Assessed ${formatQuantity(
+              liveAssessment.assessedUnits,
+            )} ${unit} at ${formatQuantity(
+              liveAssessment.perDayUnits,
+            )} ${unit}/day. The result could not be saved to browser history.`
           : saveStatus === "duplicate"
-            ? `Assessed ${formatQuantity(units)} ${nextEstimate.unit} for ${formatQuantity(cycles)} billing cycles. This calculation is already in history.`
-            : `Assessed ${formatQuantity(units)} ${nextEstimate.unit} for ${formatQuantity(cycles)} billing cycles and saved to history.`,
+            ? `Assessed ${formatQuantity(
+                liveAssessment.assessedUnits,
+              )} ${unit} at ${formatQuantity(
+                liveAssessment.perDayUnits,
+              )} ${unit}/day. This calculation is already in history.`
+            : `Assessed ${formatQuantity(
+                liveAssessment.assessedUnits,
+              )} ${unit} at ${formatQuantity(
+                liveAssessment.perDayUnits,
+              )} ${unit}/day and saved to history.`,
     });
     reportRef.current = buildReport(
       nextEstimate,
-      {
-        from: form.from,
-        to: form.to,
-      },
+      { from: form.from, to: form.to, rows: form.rows },
       fppcaPercent,
     );
   }
@@ -476,6 +630,7 @@ export function DefectiveMeterCalculator() {
   const hasEstimate = estimate !== null;
   const assessment = hasEstimate ? estimate.assessment : liveAssessment;
   const shownUnit = hasEstimate ? estimate.unit : unit;
+  const selectedRowId = assessment?.selectedRowId ?? null;
 
   const copyLabel =
     copyState === "copied"
@@ -493,6 +648,13 @@ export function DefectiveMeterCalculator() {
       <Info size={14} strokeWidth={1.8} aria-hidden="true" />
     );
 
+  function readingStatus(result: ReadingRowResult, selected: boolean): string {
+    if (selected) return "Highest";
+    if (result.state === "valid") return "Complete";
+    if (result.state === "invalid") return "Incomplete";
+    return "Not entered";
+  }
+
   return (
     <div className="calc-grid">
       <form className="card form-card" onSubmit={handleSubmit} noValidate>
@@ -500,204 +662,21 @@ export function DefectiveMeterCalculator() {
           <div className="card-heading">
             <span className="card-index">01</span>
             <div>
-              <h2>Assessment &amp; billing inputs</h2>
-              <p className="card-sub">
-                JERC 7.12 · defective, stuck, stopped or burnt meter
-              </p>
+              <h2>Defective period &amp; per-day consumption</h2>
             </div>
           </div>
           <span className="card-tag">
-            Maximum {MAX_DEFECTIVE_CYCLES} cycles
+            Maximum {MAX_DEFECTIVE_DAYS} days
           </span>
         </div>
 
         <div className="card-body">
           <fieldset className="form-section">
-            <legend className="form-section-title">
-              Corresponding month · previous year
-            </legend>
+            <legend className="form-section-title">Defective period</legend>
             <p className="form-section-note">
-              Enter the metered consumption for the same billing month last
-              year, if it is available.
-            </p>
-
-            <div className="assessment-grid-3">
-              <div className="field">
-                <label className="field-label" htmlFor="defective-previous">
-                  Previous year consumption
-                </label>
-                <div className="input-group">
-                  <input
-                    id="defective-previous"
-                    className="control control-suffix"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={form.previousYear}
-                    onChange={(event) =>
-                      updateField("previousYear", event.target.value)
-                    }
-                    placeholder="0"
-                  />
-                  <span className="affix affix-suffix">{unit}</span>
-                </div>
-              </div>
-            </div>
-          </fieldset>
-
-          <fieldset className="form-section">
-            <legend className="form-section-title">
-              Preceding three months
-            </legend>
-            <p className="form-section-note">
-              All three months are needed for this average. It is compared with
-              the previous-year month and the higher value is used.
-            </p>
-
-            <div className="assessment-grid-3">
-              {form.threeMonths.map((value, index) => (
-                <div className="field" key={THREE_MONTH_LABELS[index]}>
-                  <label
-                    className="field-label"
-                    htmlFor={`defective-three-${index}`}
-                  >
-                    {THREE_MONTH_LABELS[index]}
-                  </label>
-                  <div className="input-group">
-                    <input
-                      id={`defective-three-${index}`}
-                      className="control control-suffix"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={value}
-                      onChange={(event) =>
-                        updateThreeMonth(index, event.target.value)
-                      }
-                      placeholder="0"
-                    />
-                    <span className="affix affix-suffix">{unit}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset className="form-section">
-            <legend className="form-section-title">
-              Fallback · last six months of correct operation
-            </legend>
-            <p className="form-section-note">
-              Used only when neither basis above is available. Enter only the
-              months the meter worked correctly; the average of the values
-              entered is taken.
-            </p>
-
-            <div className="assessment-grid-6">
-              {form.fallbackMonths.map((value, index) => (
-                <div className="field" key={FALLBACK_LABELS[index]}>
-                  <label
-                    className="field-label"
-                    htmlFor={`defective-fallback-${index}`}
-                  >
-                    {FALLBACK_LABELS[index]}
-                  </label>
-                  <div className="input-group">
-                    <input
-                      id={`defective-fallback-${index}`}
-                      className="control control-suffix"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={value}
-                      onChange={(event) =>
-                        updateFallbackMonth(index, event.target.value)
-                      }
-                      placeholder="0"
-                    />
-                    <span className="affix affix-suffix">{unit}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="assessment-summary" aria-live="polite">
-            <div className="assessment-summary-head">
-              <div>
-                <span className="assessment-summary-kicker">
-                  Selected basis
-                </span>
-                <strong>
-                  {assessment
-                    ? assessment.basisLabel
-                    : "Waiting for consumption history"}
-                </strong>
-              </div>
-              <span
-                className={`basis-badge${
-                  assessment?.usedFallback ? " is-fallback" : ""
-                }`}
-              >
-                {assessment
-                  ? assessment.usedFallback
-                    ? "Fallback"
-                    : "Primary"
-                  : "—"}
-              </span>
-            </div>
-
-            <p>
-              {assessment
-                ? assessment.basisDetail
-                : "Enter the previous-year month, all three preceding months, or the fallback months."}
-            </p>
-
-            <div className="assessment-summary-meta">
-              <div>
-                <span>Monthly consumption</span>
-                <strong>
-                  {assessment
-                    ? `${formatQuantity(assessment.monthlyUnits)} ${shownUnit}`
-                    : "—"}
-                </strong>
-              </div>
-              <div>
-                <span>Chargeable cycles</span>
-                <strong>
-                  {liveCycles !== null ? formatQuantity(liveCycles) : "—"}
-                </strong>
-              </div>
-              <div>
-                <span>Assessed units</span>
-                <strong>
-                  {liveUnits !== null
-                    ? `${formatQuantity(liveUnits)} ${shownUnit}`
-                    : "—"}
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          {errors.assessment ? (
-            <p className="field-error" id="defective-assessment-error">
-              <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
-              {errors.assessment}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="card-body assessment-billing">
-          <fieldset className="form-section">
-            <legend className="form-section-title">
-              Billing period &amp; tariff
-            </legend>
-            <p className="form-section-note">
-              The assessment is prorated across the defective period and capped
-              at three billing cycles. Fixed charges follow the dates entered.
+              Enter the period the meter was defective, stuck, stopped or burnt.
+              Charges are limited to {MAX_DEFECTIVE_DAYS} days, so a longer
+              period is billed only for that many days.
             </p>
 
             <div className="period-grid">
@@ -738,16 +717,16 @@ export function DefectiveMeterCalculator() {
               </div>
 
               <div className="field">
-                <span className="field-label">Chargeable cycles</span>
+                <span className="field-label">Days</span>
                 <div
-                  className={`readout${
-                    liveCycles === null ? " is-empty" : ""
-                  }`}
+                  className={`readout${liveDays === null ? " is-empty" : ""}`}
                 >
                   <strong>
-                    {liveCycles !== null ? formatQuantity(liveCycles) : "—"}
+                    {liveDays !== null && liveDays > 0
+                      ? formatQuantity(liveDays)
+                      : "—"}
                   </strong>
-                  <span className="readout-unit">cycles</span>
+                  <span className="readout-unit">days</span>
                 </div>
               </div>
             </div>
@@ -758,6 +737,261 @@ export function DefectiveMeterCalculator() {
                 {errors.dates}
               </p>
             ) : null}
+
+            {liveAssessment?.capped ? (
+              <p className="cap-note">
+                <CircleAlert size={13} strokeWidth={1.8} aria-hidden="true" />
+                This period is longer than the maximum chargeable period. The
+                assessment is limited to {MAX_DEFECTIVE_DAYS} days.
+              </p>
+            ) : null}
+          </fieldset>
+
+          <fieldset className="form-section">
+            <legend className="form-section-title">
+              Per-day consumption from meter readings
+            </legend>
+
+            <div className="table-wrap">
+              <table className="data-table reading-table assessment-table">
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">From date</th>
+                    <th scope="col" className="num">
+                      From reading
+                    </th>
+                    <th scope="col">To date</th>
+                    <th scope="col" className="num">
+                      To reading
+                    </th>
+                    <th scope="col" className="num">
+                      Days
+                    </th>
+                    <th scope="col" className="num">
+                      Units
+                    </th>
+                    <th scope="col" className="num">
+                      Per day
+                    </th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {form.rows.map((row, index) => {
+                    const result = liveRows[index];
+                    const selected = row.id === selectedRowId;
+
+                    return (
+                      <tr
+                        key={row.id}
+                        className={selected ? "is-selected" : undefined}
+                      >
+                        <td className="reading-index">{index + 1}</td>
+                        <td>
+                          <input
+                            className="control"
+                            type="date"
+                            value={row.from}
+                            onChange={(event) =>
+                              updateRow(row.id, "from", event.target.value)
+                            }
+                            aria-label={`Period ${index + 1} from date`}
+                          />
+                        </td>
+                        <td className="num">
+                          <input
+                            className="control control-num"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={row.fromReading}
+                            onChange={(event) =>
+                              updateRow(
+                                row.id,
+                                "fromReading",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="0"
+                            aria-label={`Period ${index + 1} from reading`}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="control"
+                            type="date"
+                            value={row.to}
+                            onChange={(event) =>
+                              updateRow(row.id, "to", event.target.value)
+                            }
+                            aria-label={`Period ${index + 1} to date`}
+                          />
+                        </td>
+                        <td className="num">
+                          <input
+                            className="control control-num"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={row.toReading}
+                            onChange={(event) =>
+                              updateRow(
+                                row.id,
+                                "toReading",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="0"
+                            aria-label={`Period ${index + 1} to reading`}
+                          />
+                        </td>
+                        <td className="num">
+                          {result.days !== null
+                            ? formatQuantity(result.days)
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {result.units !== null
+                            ? formatQuantity(result.units)
+                            : "—"}
+                        </td>
+                        <td className="num reading-per-day">
+                          <strong>
+                            {result.perDay !== null
+                              ? formatQuantity(result.perDay)
+                              : "—"}
+                          </strong>
+                        </td>
+                        <td>
+                          <button
+                            className="reading-remove"
+                            type="button"
+                            onClick={() => removeRow(row.id)}
+                            disabled={form.rows.length <= 1}
+                            aria-label={`Remove period ${index + 1}`}
+                          >
+                            <Trash2
+                              size={14}
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="reading-table-actions">
+              <button
+                className="btn btn-ghost btn-sm"
+                type="button"
+                onClick={addRow}
+                disabled={form.rows.length >= MAX_READING_ROWS}
+              >
+                <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
+                Add period
+              </button>
+              <span className="reading-table-hint">
+                {form.rows.length} of {MAX_READING_ROWS} periods · units in{" "}
+                {unit}
+              </span>
+            </div>
+
+            {invalidRows.map(({ row, index }) => (
+              <p className="field-error" key={row.rowId}>
+                <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
+                Period {index + 1}: {row.message ?? "Check this period."}
+              </p>
+            ))}
+
+            {errors.readings ? (
+              <p className="field-error">
+                <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
+                {errors.readings}
+              </p>
+            ) : null}
+
+            <div className="assessment-summary" aria-live="polite">
+              <div className="assessment-summary-head">
+                <div>
+                  <span className="assessment-summary-kicker">
+                    Highest per-day consumption
+                  </span>
+                  <strong>
+                    {liveBest && liveBest.perDay !== null
+                      ? `${formatQuantity(liveBest.perDay)} ${shownUnit}/day`
+                      : "Waiting for meter readings"}
+                  </strong>
+                </div>
+                <span
+                  className={`basis-badge${
+                    liveAssessment?.capped ? " is-fallback" : ""
+                  }`}
+                >
+                  {liveBest ? (liveAssessment?.capped ? "Capped" : "Selected") : "—"}
+                </span>
+              </div>
+
+              <p>
+                {liveBest && liveAssessment
+                  ? `Period ${liveAssessment.selectedIndex + 1}${
+                      liveBest.units !== null && liveBest.days !== null
+                        ? ` · ${formatQuantity(
+                            liveBest.units,
+                          )} ${shownUnit} over ${formatQuantity(liveBest.days)} days`
+                        : ""
+                    }. This is the highest of ${liveRows.filter(
+                      (row) => row.state === "valid",
+                    ).length} complete period(s) and is applied to the defective period.`
+                  : "Enter both dates and both meter readings for at least one correctly metered period."}
+              </p>
+
+              <div className="assessment-summary-meta">
+                <div>
+                  <span>Defective days</span>
+                  <strong>
+                    {liveDays !== null && liveDays > 0
+                      ? formatQuantity(liveDays)
+                      : "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Chargeable days</span>
+                  <strong>
+                    {liveAssessment
+                      ? formatQuantity(liveAssessment.chargeableDays)
+                      : "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Assessed units</span>
+                  <strong>
+                    {liveUnits !== null
+                      ? `${formatQuantity(liveUnits)} ${shownUnit}`
+                      : "—"}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <div className="card-body assessment-billing">
+          <fieldset className="form-section">
+            <legend className="form-section-title">Tariff</legend>
+            <p className="form-section-note">
+              The assessed units are billed with the tariff in force for each
+              part of the defective period, including electricity duty, MC and
+              fixed charges.
+            </p>
 
             <div className="field">
               <label className="field-label" htmlFor="defective-category">
@@ -923,9 +1157,10 @@ export function DefectiveMeterCalculator() {
             className="btn btn-ghost"
             type="button"
             onClick={handleReset}
+            title="Clear all values and start a new case"
           >
             <RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
-            Reset
+            New case
           </button>
           <button className="btn btn-primary" type="submit">
             <Calculator size={15} strokeWidth={1.8} aria-hidden="true" />
@@ -950,24 +1185,30 @@ export function DefectiveMeterCalculator() {
 
             <p className="estimate-caption">
               {hasEstimate
-                ? `${formatQuantity(estimate.units)} ${estimate.unit} assessed over ${estimate.days} billing days and ${formatQuantity(estimate.cycles)} chargeable cycles.`
-                : "Complete the assessment history and billing inputs to generate the defective-meter estimate."}
+                ? `${formatQuantity(estimate.units)} ${
+                    estimate.unit
+                  } assessed at ${formatQuantity(
+                    estimate.assessment.perDayUnits,
+                  )} ${estimate.unit}/day over ${estimate.assessment.chargeableDays} chargeable days.`
+                : "Enter the defective period and meter readings to generate the assessed bill."}
             </p>
 
             <div className="estimate-meta">
               <div>
-                <span>Billing days</span>
+                <span>Defective days</span>
                 <strong>
-                  {hasEstimate ? estimate.days : liveDays ?? "—"}
+                  {hasEstimate
+                    ? formatQuantity(estimate.assessment.defectiveDays)
+                    : liveDays ?? "—"}
                 </strong>
               </div>
               <div>
-                <span>Chargeable cycles</span>
+                <span>Chargeable days</span>
                 <strong>
                   {hasEstimate
-                    ? formatQuantity(estimate.cycles)
-                    : liveCycles !== null
-                      ? formatQuantity(liveCycles)
+                    ? formatQuantity(estimate.assessment.chargeableDays)
+                    : liveChargeableDays !== null
+                      ? formatQuantity(liveChargeableDays)
                       : "—"}
                 </strong>
               </div>
@@ -986,14 +1227,18 @@ export function DefectiveMeterCalculator() {
 
           <div className="estimate-body">
             <div className="estimate-basis">
-              <span>Assessment basis</span>
+              <span>Applied per-day consumption</span>
               <strong>
-                {assessment ? assessment.basisLabel : "Not selected yet"}
+                {assessment
+                  ? `${formatQuantity(assessment.perDayUnits)} ${shownUnit}/day`
+                  : "No assessment yet"}
               </strong>
               <p>
                 {assessment
-                  ? assessment.basisDetail
-                  : "The rule uses the higher of the previous-year month and the preceding three-month average."}
+                  ? `Period ${assessment.selectedIndex + 1} · ${formatQuantity(
+                      assessment.chargeableDays,
+                    )} chargeable days at the highest per-day rate.`
+                  : "The highest per-day consumption from the reading periods is applied to the defective period."}
               </p>
             </div>
 
@@ -1032,7 +1277,7 @@ export function DefectiveMeterCalculator() {
 
               <div className="line-item">
                 <div>
-                  <span className="line-item-label">MC tax</span>
+                  <span className="line-item-label">MC</span>
                 </div>
                 <span
                   className={`line-item-value${
@@ -1118,11 +1363,14 @@ export function DefectiveMeterCalculator() {
           {hasEstimate ? (
             <div className="print-only print-parameters">
               <div>
-                <span>Assessment basis</span>
-                <strong>{estimate.assessment.basisLabel}</strong>
+                <span>Per-day consumption</span>
+                <strong>
+                  {formatQuantity(estimate.assessment.perDayUnits)}{" "}
+                  {estimate.unit}/day
+                </strong>
               </div>
               <div>
-                <span>Billing period</span>
+                <span>Defective period</span>
                 <strong>
                   {formatDate(form.from)} – {formatDate(form.to)}
                 </strong>
@@ -1150,14 +1398,15 @@ export function DefectiveMeterCalculator() {
           <div className="card-heading">
             <span className="card-index">02</span>
             <div>
-              <h2>Assessment calculation</h2>
+              <h2>Per-day assessment</h2>
               <p className="card-sub">
-                How the assessed units were selected under JERC 7.12.
+                How the highest per-day consumption was applied to the
+                defective period.
               </p>
             </div>
           </div>
           <span className="card-tag">
-            Cap · {MAX_DEFECTIVE_CYCLES} billing cycles
+            Cap · {MAX_DEFECTIVE_DAYS} days
           </span>
         </div>
 
@@ -1167,38 +1416,57 @@ export function DefectiveMeterCalculator() {
               <table className="data-table assessment-table">
                 <thead>
                   <tr>
-                    <th scope="col">Basis</th>
-                    <th scope="col">Data used</th>
+                    <th scope="col">#</th>
+                    <th scope="col">Reading period</th>
                     <th scope="col" className="num">
-                      Monthly units
+                      Days
+                    </th>
+                    <th scope="col" className="num">
+                      Units
+                    </th>
+                    <th scope="col" className="num">
+                      Per day
                     </th>
                     <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {estimate.assessment.candidates.map((candidate) => {
+                  {estimate.assessment.rows.map((row, index) => {
                     const selected =
-                      candidate.source === estimate.assessment.source;
+                      index === estimate.assessment.selectedIndex;
+                    const sourceRow = form.rows[index];
 
                     return (
                       <tr
-                        key={candidate.source}
+                        key={row.rowId}
                         className={selected ? "is-selected" : undefined}
                       >
-                        <td>{candidate.label}</td>
-                        <td>{candidate.detail}</td>
+                        <td>{index + 1}</td>
+                        <td>
+                          {sourceRow && sourceRow.from && sourceRow.to
+                            ? `${formatDate(sourceRow.from)} – ${formatDate(
+                                sourceRow.to,
+                              )}`
+                            : "Not entered"}
+                        </td>
                         <td className="num">
-                          {candidate.monthlyUnits !== null
-                            ? formatQuantity(candidate.monthlyUnits)
+                          {row.days !== null ? formatQuantity(row.days) : "—"}
+                        </td>
+                        <td className="num">
+                          {row.units !== null
+                            ? formatQuantity(row.units)
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {row.perDay !== null
+                            ? formatQuantity(row.perDay)
                             : "—"}
                         </td>
                         <td>
                           {selected ? (
-                            <span className="basis-badge">Selected</span>
-                          ) : candidate.available ? (
-                            "Available"
+                            <span className="basis-badge">Highest</span>
                           ) : (
-                            "Not available"
+                            readingStatus(row, false)
                           )}
                         </td>
                       </tr>
@@ -1210,15 +1478,17 @@ export function DefectiveMeterCalculator() {
 
             <div className="assessment-outcome">
               <div>
-                <span>Selected monthly consumption</span>
+                <span>Selected per-day consumption</span>
                 <strong>
-                  {formatQuantity(estimate.assessment.monthlyUnits)}{" "}
-                  {estimate.unit}
+                  {formatQuantity(estimate.assessment.perDayUnits)}{" "}
+                  {estimate.unit}/day
                 </strong>
               </div>
               <div>
-                <span>Chargeable cycles</span>
-                <strong>{formatQuantity(estimate.cycles)}</strong>
+                <span>Chargeable days</span>
+                <strong>
+                  {formatQuantity(estimate.assessment.chargeableDays)}
+                </strong>
               </div>
               <div>
                 <span>Assessed units for the period</span>
@@ -1229,17 +1499,17 @@ export function DefectiveMeterCalculator() {
             </div>
 
             <p className="assessment-footnote">
-              Charges are leviable for a maximum of three billing cycles only.
-              The Licensee is expected to replace the defective meter within
-              that time, and no bill can be raised beyond the three-month
-              period.
+              The highest per-day consumption is multiplied by the chargeable
+              days of the defective period. Charges are leviable for a maximum
+              of {MAX_DEFECTIVE_DAYS} days, so longer periods are billed for
+              that many days.
             </p>
           </div>
         ) : (
           <div className="card-body">
             <p className="assessment-placeholder">
-              Complete the calculation to see which basis was applied and how
-              the monthly assessment was prorated to the defective period.
+              Complete the calculation to see the per-day consumption of each
+              reading period and which one was applied to the defective period.
             </p>
           </div>
         )}

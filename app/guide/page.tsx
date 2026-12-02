@@ -231,13 +231,16 @@ export default function GuidePage() {
             <h3>Defective or stuck meters</h3>
             <p>
               Use the <Link href="/defective-meter">Defective meter</Link> page
-              when the meter is defective, stuck, stopped or burnt. The
-              assessment follows JERC clause 7.12: the higher of the
-              previous-year corresponding month and the average of the
-              immediately preceding three months is used. If neither is
-              available, the average of correctly working months in the last six
-              is taken. The assessed consumption is prorated to the defective
-              period and capped at <strong>three billing cycles</strong>.
+              when the meter is defective, stuck, stopped or burnt. Enter the
+              defective period first, then add the meter readings for each
+              correctly metered period you want to compare, such as the
+              previous-year corresponding period and the preceding three
+              months. Per-day consumption is calculated as{" "}
+              <strong>
+                (to reading − from reading) ÷ number of days
+              </strong>, and the highest per-day value is applied to the defective
+              period. Charges are capped at <strong>91 days</strong> (three
+              billing cycles).
             </p>
 
             <h3>Tariff periods and electricity duty</h3>

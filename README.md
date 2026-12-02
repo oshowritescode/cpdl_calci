@@ -7,9 +7,10 @@ working areas:
   prorated billing days, date-wise tariff periods, tariff-wise energy slabs,
   automatic electricity duty, MC tax, 85% fixed-charge load and FPPCA.
 - **Defective meter** — an assessment calculator for defective, stuck, stopped
-  or burnt meters under JERC clause 7.12, using the higher of the previous-year
-  corresponding month and the preceding three-month average, with a six-month
-  fallback and a three-billing-cycle cap.
+  or burnt meters under JERC clause 7.12. It derives per-day consumption from
+  meter readings over correctly metered periods, applies the highest per-day
+  rate to the defective period, and caps charges at 91 days (three billing
+  cycles). The case is saved in this browser until you clear it with New case.
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet

@@ -35,7 +35,7 @@ export const NET_ROWS: {
   { key: "units", label: "Units", isUnits: true },
   { key: "energy", label: "Energy charges (EC)" },
   { key: "ed", label: "Electricity duty (ED)" },
-  { key: "mc", label: "Meter charges (MC)" },
+  { key: "mc", label: "MC" },
   { key: "fppca", label: "FPPCA" },
   { key: "fixed", label: "Fixed charges" },
   { key: "solar", label: "Solar user charges" },

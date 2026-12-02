@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
   Calculator,
   CircleAlert,
   History as HistoryIcon,
@@ -41,11 +40,6 @@ const navigation = [
     href: "/history",
     label: "History",
     icon: HistoryIcon,
-  },
-  {
-    href: "/guide",
-    label: "Guide",
-    icon: BookOpen,
   },
 ] as const;
 
