@@ -27,3 +27,6 @@ next-env.d.ts
 # local env files
 .env*
 !.env.example
+
+.vercel
+.env*
