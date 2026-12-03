@@ -265,7 +265,7 @@ export function ChargedLedger() {
       value: formatCurrency(totals.others),
     },
     {
-      label: "Total late surcharges",
+      label: "Total delay payment charges",
       value: formatCurrency(totals.late),
     },
     {
@@ -353,9 +353,9 @@ export function ChargedLedger() {
                 <th
                   scope="col"
                   className="num"
-                  title="Late payment surcharge added to the row total."
+                  title="Delay payment charge added to the row total."
                 >
-                  Late surcharges
+                  Delay payment charges
                 </th>
                 <th
                   scope="col"
@@ -540,7 +540,7 @@ export function ChargedLedger() {
                         onChange={(event) =>
                           updateEntry(entry.id, "late", event.target.value)
                         }
-                        aria-label={`Late surcharges, ${rowLabel}`}
+                        aria-label={`Delay payment charges, ${rowLabel}`}
                       />
                     </td>
                     <td>

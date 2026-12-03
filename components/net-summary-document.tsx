@@ -7,12 +7,26 @@ import {
   type LedgerEntry,
 } from "@/lib/ledger";
 import { buildNetSummary, NET_ROWS } from "@/lib/net";
-import { formatCurrency, formatDate, formatFullDate, formatQuantity } from "@/lib/format";
+import {
+  amountInWords,
+  formatCurrency,
+  formatDate,
+  formatFullDate,
+  formatQuantity,
+} from "@/lib/format";
 import { getSubtypeLabel } from "@/lib/tariff";
 
 function valueOrDash(value: string): string {
   const trimmed = value.trim();
   return trimmed === "" ? "—" : trimmed;
+}
+
+function formatMoneyValue(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "—";
+
+  const numeric = Number(trimmed.replace(/,/g, ""));
+  return Number.isFinite(numeric) ? formatCurrency(numeric) : `₹${trimmed}`;
 }
 
 export function displayConsumer(
@@ -116,19 +130,23 @@ export function NetSummaryDocument({
               </tr>
               <tr>
                 <th scope="row">Current balance as per FPL9</th>
-                <td>{details.currentBalance}</td>
+                <td>{formatMoneyValue(details.currentBalance)}</td>
                 <th scope="row">Net payable after adjustment</th>
                 <td>{details.netPayable}</td>
               </tr>
               <tr>
-                <th scope="row">Net credit units</th>
+                <th scope="row">Net units</th>
                 <td>{formatQuantity(net.net.units)}</td>
-                <th scope="row">Net credit amount</th>
+                <th scope="row">Net amount</th>
                 <td>
                   <strong className="net-credit">
                     {formatCurrency(net.netTotal)}
                   </strong>
                 </td>
+              </tr>
+              <tr>
+                <th scope="row">Net amount in words</th>
+                <td colSpan={3}>{amountInWords(net.netTotal)}</td>
               </tr>
             </tbody>
           </table>
@@ -402,7 +420,7 @@ export function NetSummaryDocument({
                       Others
                     </th>
                     <th scope="col" className="num">
-                      Late surcharges
+                      Delay payment charges
                     </th>
                     <th scope="col" className="num">
                       Allowance

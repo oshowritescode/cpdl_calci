@@ -235,16 +235,21 @@ export function ConsumerDetailsCard() {
           <label className="field-label" htmlFor="consumer-balance">
             Current balance as per FPL9
           </label>
-          <input
-            id="consumer-balance"
-            className="control"
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            value={details.currentBalance}
-            onChange={(event) => update("currentBalance", event.target.value)}
-            placeholder="Enter current balance"
-          />
+          <div className="input-group">
+            <input
+              id="consumer-balance"
+              className="control control-prefix"
+              type="number"
+              step="0.01"
+              inputMode="decimal"
+              value={details.currentBalance}
+              onChange={(event) => update("currentBalance", event.target.value)}
+              placeholder="Enter current balance"
+            />
+            <span className="affix affix-prefix" aria-hidden="true">
+              ₹
+            </span>
+          </div>
         </div>
 
         <div className="field">
@@ -264,7 +269,7 @@ export function ConsumerDetailsCard() {
         </div>
 
         <div className="field">
-          <span className="field-label">Net credit units</span>
+          <span className="field-label">Net units</span>
           <div className={`readout${ready ? "" : " is-empty"}`}>
             <strong>{formatQuantity(credit.units)}</strong>
             <span className="readout-unit">units</span>
@@ -272,7 +277,7 @@ export function ConsumerDetailsCard() {
         </div>
 
         <div className="field">
-          <span className="field-label">Net credit amount</span>
+          <span className="field-label">Net amount</span>
           <div className={`readout${ready ? "" : " is-empty"}`}>
             <strong>{formatCurrency(credit.amount)}</strong>
             <span className="readout-unit">INR</span>

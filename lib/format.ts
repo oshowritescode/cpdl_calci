@@ -51,6 +51,87 @@ export function formatFullDate(value: string): string {
   }).format(date);
 }
 
+const ONES = [
+  "",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+  "Twelve",
+  "Thirteen",
+  "Fourteen",
+  "Fifteen",
+  "Sixteen",
+  "Seventeen",
+  "Eighteen",
+  "Nineteen",
+];
+
+const TENS = [
+  "",
+  "",
+  "Twenty",
+  "Thirty",
+  "Forty",
+  "Fifty",
+  "Sixty",
+  "Seventy",
+  "Eighty",
+  "Ninety",
+];
+
+function twoDigitWords(value: number): string {
+  if (value < 20) return ONES[value];
+
+  const tens = Math.floor(value / 10);
+  const ones = value % 10;
+
+  return `${TENS[tens]}${ones ? ` ${ONES[ones]}` : ""}`;
+}
+
+function threeDigitWords(value: number): string {
+  const hundreds = Math.floor(value / 100);
+  const rest = value % 100;
+  const parts: string[] = [];
+
+  if (hundreds > 0) parts.push(`${ONES[hundreds]} Hundred`);
+  if (rest > 0) parts.push(twoDigitWords(rest));
+
+  return parts.join(" ");
+}
+
+export function amountInWords(value: number): string {
+  const rounded = Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
+  const negative = rounded < 0;
+  const absolute = Math.abs(rounded);
+  const rupees = Math.floor(absolute);
+  const paise = Math.round((absolute - rupees) * 100);
+
+  const groups: string[] = [];
+  const crore = Math.floor(rupees / 10000000);
+  const lakh = Math.floor((rupees % 10000000) / 100000);
+  const thousand = Math.floor((rupees % 100000) / 1000);
+  const remainder = rupees % 1000;
+
+  if (crore > 0) groups.push(`${threeDigitWords(crore)} Crore`);
+  if (lakh > 0) groups.push(`${threeDigitWords(lakh)} Lakh`);
+  if (thousand > 0) groups.push(`${threeDigitWords(thousand)} Thousand`);
+  if (remainder > 0) groups.push(threeDigitWords(remainder));
+
+  const rupeesInWords = groups.join(" ") || "Zero";
+  const paiseInWords =
+    paise > 0 ? ` and ${twoDigitWords(paise)} Paise` : "";
+
+  return `${negative ? "Minus " : ""}Rupees ${rupeesInWords}${paiseInWords} Only`;
+}
+
 export function formatTimestamp(value: string): string {
   const date = new Date(value);
 

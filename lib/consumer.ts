@@ -33,17 +33,16 @@ export const EMPTY_CONSUMER: ConsumerDetails = {
 
 export const PREMISES_TYPES = ["Government", "Private"] as const;
 
-export const DIVISIONS = [
-  "Division 1",
-  "Division 2",
-  "Division 3",
-  "Division 4",
-] as const;
+export const DIVISIONS = ["1", "2", "3", "4"] as const;
 
-export const SUB_DIVISIONS = Array.from(
-  { length: 10 },
-  (_, index) => `Sub Division ${index + 1}`,
+export const SUB_DIVISIONS = Array.from({ length: 10 }, (_, index) =>
+  String(index + 1),
 );
+
+function normalizeDivision(value: string): string {
+  const match = /^(?:sub\s*)?division\s*(\d+)$/i.exec(value.trim());
+  return match ? match[1] : value;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object";
@@ -64,9 +63,12 @@ export function readConsumer(): ConsumerDetails {
       caNumber: typeof parsed.caNumber === "string" ? parsed.caNumber : "",
       address: typeof parsed.address === "string" ? parsed.address : "",
       load: typeof parsed.load === "string" ? parsed.load : "",
-      division: typeof parsed.division === "string" ? parsed.division : "",
-      subDivision:
+      division: normalizeDivision(
+        typeof parsed.division === "string" ? parsed.division : "",
+      ),
+      subDivision: normalizeDivision(
         typeof parsed.subDivision === "string" ? parsed.subDivision : "",
+      ),
       currentBalance:
         typeof parsed.currentBalance === "string" ? parsed.currentBalance : "",
       netPayable:

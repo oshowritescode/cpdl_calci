@@ -41,7 +41,7 @@ export const NET_ROWS: {
   { key: "fixed", label: "Fixed charges" },
   { key: "solar", label: "Solar user charges" },
   { key: "others", label: "Others" },
-  { key: "late", label: "Late surcharges" },
+  { key: "late", label: "Delay payment charges" },
   { key: "allowance", label: "Allowance" },
 ];
 

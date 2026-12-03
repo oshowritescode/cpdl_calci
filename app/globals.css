@@ -4435,7 +4435,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   body {
     display: block;
-    font-size: 10px;
+    font-size: 10.5px;
   }
 
   .print-only {
@@ -4488,7 +4488,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .eyebrow {
     margin-bottom: 6px;
-    font-size: 7.5px;
+    font-size: 8.5px;
   }
 
   .eyebrow::before {
@@ -4496,13 +4496,13 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .page-title {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .page-description {
     max-width: none;
     margin-top: 5px;
-    font-size: 9.5px;
+    font-size: 10.5px;
   }
 
   .calc-grid,
@@ -4538,7 +4538,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .estimate-caption {
     min-height: 0;
     margin-top: 3px;
-    font-size: 8px;
+    font-size: 9px;
   }
 
   .estimate-meta {
@@ -4547,11 +4547,11 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .estimate-meta span {
-    font-size: 7px;
+    font-size: 8px;
   }
 
   .estimate-meta strong {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .estimate-body {
@@ -4571,7 +4571,7 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .line-item-label {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .line-item-meta {
@@ -4579,7 +4579,7 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .line-item-value {
-    font-size: 9.5px;
+    font-size: 10.5px;
   }
 
   .print-parameters {
@@ -4594,7 +4594,7 @@ input[type="number"]::-webkit-inner-spin-button {
     display: block;
     color: var(--ink-500);
     font-family: var(--font-mono), "Consolas", monospace;
-    font-size: 6.5px;
+    font-size: 8px;
     line-height: 1.4;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -4604,7 +4604,7 @@ input[type="number"]::-webkit-inner-spin-button {
     display: block;
     margin-top: 3px;
     color: var(--ink-900);
-    font-size: 8.5px;
+    font-size: 9.5px;
     font-weight: 600;
     line-height: 1.4;
   }
@@ -4625,7 +4625,7 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .card-head h2 {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .card-sub,
@@ -4640,24 +4640,24 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .data-table th {
     padding: 5px 10px;
-    font-size: 9.5px;
+    font-size: 10px;
   }
 
   .data-table td {
     padding: 5px 10px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 
   .data-table tfoot td {
     background: var(--accent-tint) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 
   .table-note {
     padding: 6px 12px;
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
 
   .ledger-card {
@@ -4719,14 +4719,14 @@ input[type="number"]::-webkit-inner-spin-button {
     background: var(--wash) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    font-size: 8px;
+    font-size: 9px;
   }
 
   .ledger-table tbody th,
   .ledger-table tbody td {
     padding: 2px 2px;
     background: var(--paper) !important;
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .ledger-table tbody tr {
@@ -4740,11 +4740,11 @@ input[type="number"]::-webkit-inner-spin-button {
     outline: none !important;
     background: transparent !important;
     box-shadow: none !important;
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .ledger-date {
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
 
   .ledger-date::-webkit-calendar-picker-indicator {
@@ -4753,12 +4753,12 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .ledger-days {
     padding-right: 3px !important;
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .row-total {
     padding-right: 3px !important;
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .summary-card {
@@ -4783,12 +4783,12 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .summary-metric span {
-    font-size: 6px;
+    font-size: 8px;
   }
 
   .summary-metric strong {
     margin-top: 3px;
-    font-size: 9px;
+    font-size: 10.5px;
   }
 
   .grand-total {
@@ -4804,18 +4804,18 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .grand-kicker {
-    font-size: 6px;
+    font-size: 8px;
   }
 
   .grand-amount {
     margin-top: 2px;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .grand-note {
     max-width: 300px;
     margin-top: 3px;
-    font-size: 7px;
+    font-size: 8.5px;
   }
 
   .grand-total>div:last-child {
@@ -4873,7 +4873,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .history-print-brand {
     color: var(--accent-text);
     font-family: var(--font-mono), "Consolas", monospace;
-    font-size: 7px;
+    font-size: 8px;
     line-height: 1.4;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -4891,7 +4891,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .history-print-sub {
     margin-top: 3px;
     color: var(--ink-500);
-    font-size: 8px;
+    font-size: 9px;
     line-height: 1.4;
   }
 
@@ -4904,7 +4904,7 @@ input[type="number"]::-webkit-inner-spin-button {
     display: block;
     color: var(--ink-500);
     font-family: var(--font-mono), "Consolas", monospace;
-    font-size: 7px;
+    font-size: 8px;
     letter-spacing: 0.07em;
     text-transform: uppercase;
   }
@@ -4930,7 +4930,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .history-print-meta dt {
     color: var(--ink-500);
     font-family: var(--font-mono), "Consolas", monospace;
-    font-size: 6.5px;
+    font-size: 8px;
     line-height: 1.4;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -4939,7 +4939,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .history-print-meta dd {
     margin-top: 3px;
     color: var(--ink-800);
-    font-size: 8.5px;
+    font-size: 9.5px;
     font-weight: 500;
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
@@ -4954,17 +4954,17 @@ input[type="number"]::-webkit-inner-spin-button {
   .history-print-columns h2 {
     margin-bottom: 5px;
     color: var(--ink-800);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     line-height: 1.4;
   }
 
   .history-print-table th {
-    font-size: 7.5px;
+    font-size: 8.5px;
   }
 
   .history-print-table td {
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
 
   .history-print-charges {
@@ -4980,7 +4980,7 @@ input[type="number"]::-webkit-inner-spin-button {
     padding: 4px 0;
     border-bottom: 1px solid var(--line-soft);
     color: var(--ink-600);
-    font-size: 8.5px;
+    font-size: 9.5px;
     line-height: 1.4;
   }
 
@@ -5015,7 +5015,7 @@ input[type="number"]::-webkit-inner-spin-button {
     padding-top: 6px;
     border-top: 1px solid var(--line);
     color: var(--ink-500);
-    font-size: 7px;
+    font-size: 8.5px;
     line-height: 1.5;
   }
 }
@@ -5040,17 +5040,17 @@ input[type="number"]::-webkit-inner-spin-button {
   .consumer-grid .readout {
     height: 22px;
     padding: 0 6px;
-    font-size: 8px;
+    font-size: 9.5px;
   }
 
   .consumer-grid .readout strong {
-    font-size: 9px;
+    font-size: 10px;
     line-height: 22px;
   }
 
   .consumer-grid .readout-unit,
   .consumer-grid .field-label {
-    font-size: 6.5px;
+    font-size: 8.5px;
   }
 
   .consumer-textarea {
@@ -5069,23 +5069,23 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .period-card-head h3 {
-    font-size: 9px;
+    font-size: 10.5px;
   }
 
   .period-card-head span,
   .period-card-meta,
   .period-card-basis {
-    font-size: 7px;
+    font-size: 8.5px;
   }
 
   .period-table th,
   .period-table td {
     padding: 3px 5px;
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
 
   .period-card-totals span {
-    font-size: 7px;
+    font-size: 8.5px;
     padding: 3px 5px;
   }
 
@@ -5121,17 +5121,17 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-hero h2 {
     margin-top: 3px;
-    font-size: 16px;
+    font-size: 18px;
   }
 
   .net-brand,
   .net-sub,
   .net-generated span {
-    font-size: 8px;
+    font-size: 9px;
   }
 
   .net-generated strong {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .net-body {
@@ -5139,12 +5139,20 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .net-section {
-    padding: 8px 0;
-    break-inside: avoid;
+    padding: 10px 0;
+    break-inside: auto;
   }
 
   .net-section h3 {
-    font-size: 11px;
+    font-size: 12.5px;
+  }
+
+  .net-page thead {
+    display: table-header-group;
+  }
+
+  .net-page tr {
+    break-inside: avoid;
   }
 
   .net-section-head span {
@@ -5152,25 +5160,25 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .net-credentials th {
-    padding: 4px 6px;
-    font-size: 9px;
+    padding: 5px 7px;
+    font-size: 10px;
   }
 
   .net-credentials td {
-    padding: 5px 6px;
-    font-size: 9px;
+    padding: 6px 7px;
+    font-size: 10px;
   }
 
   .net-credit {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .net-compare th,
   .net-compare td,
   .net-ledger th,
   .net-ledger td {
-    padding: 4px 6px;
-    font-size: 9px;
+    padding: 5px 7px;
+    font-size: 10px;
   }
 
   .net-page .table-wrap {
@@ -5202,17 +5210,42 @@ input[type="number"]::-webkit-inner-spin-button {
   .net-defective {
     width: 100%;
     table-layout: fixed;
-    font-size: 8px;
+    font-size: 9.5px;
   }
 
   .net-defective th:nth-child(1),
   .net-defective td:nth-child(1) {
-    width: 25%;
+    width: 20%;
   }
 
   .net-defective th:nth-child(2),
   .net-defective td:nth-child(2) {
-    width: 29%;
+    width: 24%;
+  }
+
+  .net-defective th:nth-child(3),
+  .net-defective td:nth-child(3) {
+    width: 18%;
+  }
+
+  .net-defective th:nth-child(4),
+  .net-defective td:nth-child(4) {
+    width: 8%;
+  }
+
+  .net-defective th:nth-child(5),
+  .net-defective td:nth-child(5) {
+    width: 9%;
+  }
+
+  .net-defective th:nth-child(6),
+  .net-defective td:nth-child(6) {
+    width: 9%;
+  }
+
+  .net-defective th:nth-child(7),
+  .net-defective td:nth-child(7) {
+    width: 12%;
   }
 
   .net-ledger {
@@ -5222,12 +5255,13 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-ledger th,
   .net-ledger td {
-    padding: 3px;
-    font-size: 6.5px;
+    padding: 4px 3px;
+    font-size: 9.5px;
     white-space: normal;
   }
 
   .net-ledger th {
+    font-size: 9px;
     word-break: break-word;
   }
 
@@ -5252,12 +5286,12 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .net-params {
-    gap: 6px 12px;
-    padding: 8px 10px;
+    gap: 7px 14px;
+    padding: 10px 12px;
   }
 
   .net-params dt {
-    font-size: 7.5px;
+    font-size: 8.5px;
   }
 
   .net-params dd,
@@ -5265,20 +5299,20 @@ input[type="number"]::-webkit-inner-spin-button {
   .net-period-totals span,
   .net-calculation,
   .net-empty {
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
 
   .net-period-head strong {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .net-period-head span {
-    font-size: 7.5px;
+    font-size: 8.5px;
   }
 
   .net-formula {
-    padding: 8px 10px;
-    font-size: 10.5px;
+    padding: 10px 12px;
+    font-size: 12px;
   }
 }
 /* -------------------------------------------------------------------------- */
