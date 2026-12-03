@@ -51,6 +51,7 @@ import {
 import {
   saveCalculation,
   type SaveCalculationStatus,
+  type SundryType,
 } from "@/lib/history";
 import {
   CONSUMER_UPDATED_EVENT,
@@ -65,6 +66,9 @@ interface FormState {
   subtype: TariffSubtype;
   load: string;
   fppcaPercent: string;
+  sundryType: SundryType;
+  enforcementPercent: string;
+  revisionUnits: string;
 }
 
 interface FormErrors {
@@ -72,9 +76,17 @@ interface FormErrors {
   readings?: string;
   load?: string;
   fppcaPercent?: string;
+  enforcementPercent?: string;
+  revisionUnits?: string;
 }
 
-type ScalarField = "from" | "to" | "load" | "fppcaPercent";
+type ScalarField =
+  | "from"
+  | "to"
+  | "load"
+  | "fppcaPercent"
+  | "enforcementPercent"
+  | "revisionUnits";
 type ReadingField = "from" | "to" | "fromReading" | "toReading";
 
 interface Estimate extends BillResult {
@@ -103,6 +115,9 @@ const INITIAL_FORM: FormState = {
   subtype: getDefaultSubtype("LTDS-II"),
   load: "5",
   fppcaPercent: "0",
+  sundryType: "normal",
+  enforcementPercent: "40",
+  revisionUnits: "",
 };
 
 const INITIAL_STATUS: StatusState = {
@@ -115,6 +130,10 @@ const DRAFT_KEY = "cpdl-defective-draft-v1";
 
 function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
+}
+
+function asSundryType(value: unknown): SundryType {
+  return value === "enforcement" || value === "revision" ? value : "normal";
 }
 
 function readDraft(): FormState | null {
@@ -159,6 +178,12 @@ function readDraft(): FormState | null {
       ) as TariffSubtype,
       load: asString(data.load, INITIAL_FORM.load),
       fppcaPercent: asString(data.fppcaPercent, INITIAL_FORM.fppcaPercent),
+      sundryType: asSundryType(data.sundryType),
+      enforcementPercent: asString(
+        data.enforcementPercent,
+        INITIAL_FORM.enforcementPercent,
+      ),
+      revisionUnits: asString(data.revisionUnits),
     };
   } catch {
     return null;
@@ -180,10 +205,57 @@ function parseAmount(value: string): number {
   return value.trim() === "" ? 0 : Number(value);
 }
 
+function sundryTypeLabel(type: SundryType, percent: number): string {
+  if (type === "enforcement") {
+    return `Enforcement (+${formatQuantity(percent)}%)`;
+  }
+
+  if (type === "revision") return "Revision (manual units)";
+
+  return "Normal";
+}
+
+function billedUnitsFor(
+  baseUnits: number | null,
+  type: SundryType,
+  enforcementPercent: string,
+  revisionUnits: string,
+): number | null {
+  if (baseUnits === null) return null;
+
+  if (type === "enforcement") {
+    const percent = parseAmount(enforcementPercent);
+
+    if (
+      enforcementPercent.trim() === "" ||
+      !Number.isFinite(percent) ||
+      percent < 0
+    ) {
+      return null;
+    }
+
+    return baseUnits * (1 + percent / 100);
+  }
+
+  if (type === "revision") {
+    if (revisionUnits.trim() === "") return null;
+
+    const units = parseAmount(revisionUnits);
+    if (!Number.isFinite(units) || units < 0) return null;
+
+    return units;
+  }
+
+  return baseUnits;
+}
+
 interface ReportSource {
   from: string;
   to: string;
   rows: ReadingRow[];
+  sundryType: SundryType;
+  enforcementPercent: string;
+  revisionUnits: string;
 }
 
 function buildReport(
@@ -195,6 +267,7 @@ function buildReport(
   const fixedUnit =
     config.fixedBasis === "connection" ? "connection" : config.fixedBasis;
   const assessment = estimate.assessment;
+  const enforcementPercent = parseAmount(source.enforcementPercent);
 
   const readingLines = assessment.rows
     .map((row, index) => {
@@ -214,7 +287,7 @@ function buildReport(
 
       return `${readingPeriodLabel(index)}: ${dates} · ${formatQuantity(
         input ? Number(input.fromReading) : 0,
-      )} → ${formatQuantity(
+      )} - ${formatQuantity(
         input ? Number(input.toReading) : 0,
       )} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
         row.days ?? 0,
@@ -234,9 +307,14 @@ function buildReport(
       assessment.perDayUnits,
     )} ${estimate.unit}/day (${readingPeriodLabel(assessment.selectedIndex)})`,
     `Defective days: ${assessment.defectiveDays}`,
-    `Assessed consumption for the period: ${formatQuantity(estimate.units)} ${
-      estimate.unit
-    }`,
+    `Base assessed consumption: ${formatQuantity(
+      assessment.assessedUnits,
+    )} ${estimate.unit}`,
+    `Sundry type: ${sundryTypeLabel(
+      source.sundryType,
+      enforcementPercent,
+    )}`,
+    `Billed consumption: ${formatQuantity(estimate.units)} ${estimate.unit}`,
     "",
     `Category: ${estimate.category}`,
     `Tariff subtype: ${getSubtypeLabel(estimate.category, estimate.subtype)}`,
@@ -386,7 +464,16 @@ export function DefectiveMeterCalculator() {
     [form.rows, liveDays],
   );
 
-  const liveUnits = liveAssessment ? liveAssessment.assessedUnits : null;
+  const liveBaseUnits = liveAssessment
+    ? liveAssessment.assessedUnits
+    : null;
+  const liveBilledUnits = billedUnitsFor(
+    liveBaseUnits,
+    form.sundryType,
+    form.enforcementPercent,
+    form.revisionUnits,
+  );
+  const liveUnits = liveBilledUnits;
   const invalidRows = liveRows
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => row.state === "invalid");
@@ -466,6 +553,11 @@ export function DefectiveMeterCalculator() {
     clearCalculatedState();
   }
 
+  function handleSundryTypeChange(sundryType: SundryType) {
+    setForm({ ...form, sundryType });
+    clearCalculatedState();
+  }
+
   function handleReset() {
     nextRowId.current = 3;
     setForm(INITIAL_FORM);
@@ -505,9 +597,41 @@ export function DefectiveMeterCalculator() {
         "Enter a valid FPPCA percentage (negative values are allowed).";
     }
 
+    const enforcementPercent = parseAmount(form.enforcementPercent);
+    const revisionUnits = parseAmount(form.revisionUnits);
+
+    if (
+      form.sundryType === "enforcement" &&
+      (form.enforcementPercent.trim() === "" ||
+        !Number.isFinite(enforcementPercent) ||
+        enforcementPercent < 0)
+    ) {
+      nextErrors.enforcementPercent =
+        "Enter the enforcement percentage as zero or more.";
+    }
+
+    if (
+      form.sundryType === "revision" &&
+      (form.revisionUnits.trim() === "" ||
+        !Number.isFinite(revisionUnits) ||
+        revisionUnits < 0)
+    ) {
+      nextErrors.revisionUnits = "Enter the revised units as zero or more.";
+    }
+
+    const billedUnits = liveAssessment
+      ? billedUnitsFor(
+          liveAssessment.assessedUnits,
+          form.sundryType,
+          form.enforcementPercent,
+          form.revisionUnits,
+        )
+      : null;
+
     if (
       Object.keys(nextErrors).length > 0 ||
       liveAssessment === null ||
+      billedUnits === null ||
       days === null ||
       days <= 0
     ) {
@@ -532,7 +656,7 @@ export function DefectiveMeterCalculator() {
     const calculated = calculateBill(form.category, {
       from: form.from,
       to: billingTo,
-      units: liveAssessment.assessedUnits,
+      units: billedUnits,
       load,
       fppcaPercent,
       subtype: form.subtype,
@@ -540,15 +664,13 @@ export function DefectiveMeterCalculator() {
 
     const nextEstimate: Estimate = {
       ...calculated,
-      units: liveAssessment.assessedUnits,
+      units: billedUnits,
       load,
       assessment: liveAssessment,
     };
 
     const effectiveEdRate =
-      liveAssessment.assessedUnits > 0
-        ? calculated.ed / liveAssessment.assessedUnits
-        : 0;
+      billedUnits > 0 ? calculated.ed / billedUnits : 0;
 
     const saveStatus = saveCalculation({
       category: nextEstimate.category,
@@ -604,10 +726,15 @@ export function DefectiveMeterCalculator() {
         perDayUnits: liveAssessment.perDayUnits,
         defectiveDays: liveAssessment.defectiveDays,
         assessedUnits: liveAssessment.assessedUnits,
+        sundryType: form.sundryType,
+        enforcementPercent:
+          form.sundryType === "enforcement" ? enforcementPercent : undefined,
+        billedUnits,
       },
-      note: `Defective meter · ${formatQuantity(
-        liveAssessment.perDayUnits,
-      )} ${unit}/day`,
+      note: `Defective meter · ${sundryTypeLabel(
+        form.sundryType,
+        enforcementPercent,
+      )} · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
     });
 
     setEstimate(nextEstimate);
@@ -618,26 +745,33 @@ export function DefectiveMeterCalculator() {
       tone: "success",
       message:
         saveStatus === "unavailable"
-          ? `Assessed ${formatQuantity(
-              liveAssessment.assessedUnits,
+          ? `Billed ${formatQuantity(
+              billedUnits,
             )} ${unit} at ${formatQuantity(
               liveAssessment.perDayUnits,
             )} ${unit}/day. The result could not be saved to browser history.`
           : saveStatus === "duplicate"
-            ? `Assessed ${formatQuantity(
-                liveAssessment.assessedUnits,
+            ? `Billed ${formatQuantity(
+                billedUnits,
               )} ${unit} at ${formatQuantity(
                 liveAssessment.perDayUnits,
               )} ${unit}/day. This calculation is already in history.`
-            : `Assessed ${formatQuantity(
-                liveAssessment.assessedUnits,
+            : `Billed ${formatQuantity(
+                billedUnits,
               )} ${unit} at ${formatQuantity(
                 liveAssessment.perDayUnits,
               )} ${unit}/day and saved to history.`,
     });
     reportRef.current = buildReport(
       nextEstimate,
-      { from: form.from, to: form.to, rows: form.rows },
+      {
+        from: form.from,
+        to: form.to,
+        rows: form.rows,
+        sundryType: form.sundryType,
+        enforcementPercent: form.enforcementPercent,
+        revisionUnits: form.revisionUnits,
+      },
       fppcaPercent,
     );
   }
@@ -1059,6 +1193,129 @@ export function DefectiveMeterCalculator() {
 
             <div className="form-grid">
               <div className="field">
+                <label className="field-label" htmlFor="defective-sundry-type">
+                  Sundry type
+                </label>
+                <div className="select-wrap">
+                  <select
+                    id="defective-sundry-type"
+                    className="control"
+                    value={form.sundryType}
+                    onChange={(event) =>
+                      handleSundryTypeChange(event.target.value as SundryType)
+                    }
+                  >
+                    <option value="normal">Normal</option>
+                    <option value="enforcement">Enforcement</option>
+                    <option value="revision">Revision</option>
+                  </select>
+                  <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
+                </div>
+              </div>
+
+              {form.sundryType === "enforcement" ? (
+                <div className="field">
+                  <label
+                    className="field-label"
+                    htmlFor="defective-enforcement-percent"
+                  >
+                    Enforcement percentage
+                  </label>
+                  <div className="input-group">
+                    <input
+                      id="defective-enforcement-percent"
+                      className="control control-suffix"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.enforcementPercent}
+                      onChange={(event) =>
+                        updateField("enforcementPercent", event.target.value)
+                      }
+                      aria-invalid={
+                        errors.enforcementPercent ? true : undefined
+                      }
+                      aria-describedby={
+                        errors.enforcementPercent
+                          ? "defective-enforcement-percent-error"
+                          : undefined
+                      }
+                    />
+                    <span className="affix affix-suffix">%</span>
+                  </div>
+                  {errors.enforcementPercent ? (
+                    <p
+                      className="field-error"
+                      id="defective-enforcement-percent-error"
+                    >
+                      <CircleAlert
+                        size={12}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      {errors.enforcementPercent}
+                    </p>
+                  ) : (
+                    <p className="form-section-note">
+                      Bills 100% plus this percentage of the assessed units.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
+              {form.sundryType === "revision" ? (
+                <div className="field">
+                  <label
+                    className="field-label"
+                    htmlFor="defective-revision-units"
+                  >
+                    Revised units
+                  </label>
+                  <div className="input-group">
+                    <input
+                      id="defective-revision-units"
+                      className="control control-suffix"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.revisionUnits}
+                      onChange={(event) =>
+                        updateField("revisionUnits", event.target.value)
+                      }
+                      aria-invalid={errors.revisionUnits ? true : undefined}
+                      aria-describedby={
+                        errors.revisionUnits
+                          ? "defective-revision-units-error"
+                          : undefined
+                      }
+                    />
+                    <span className="affix affix-suffix">{unit}</span>
+                  </div>
+                  {errors.revisionUnits ? (
+                    <p
+                      className="field-error"
+                      id="defective-revision-units-error"
+                    >
+                      <CircleAlert
+                        size={12}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      {errors.revisionUnits}
+                    </p>
+                  ) : (
+                    <p className="form-section-note">
+                      These units are billed instead of the assessed units.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="form-grid">
+              <div className="field">
                 <label className="field-label" htmlFor="defective-load">
                   {loadLabel}
                 </label>
@@ -1149,7 +1406,9 @@ export function DefectiveMeterCalculator() {
 
               <div className="field">
                 <span className="field-label">
-                  Assessed consumption for this period
+                  {form.sundryType === "normal"
+                    ? "Assessed consumption for this period"
+                    : "Billed consumption for this period"}
                 </span>
                 <div
                   className={`readout${liveUnits === null ? " is-empty" : ""}`}
@@ -1159,6 +1418,11 @@ export function DefectiveMeterCalculator() {
                   </strong>
                   <span className="readout-unit">{unit}</span>
                 </div>
+                {form.sundryType !== "normal" && liveBaseUnits !== null ? (
+                  <p className="form-section-note">
+                    Base assessment: {formatQuantity(liveBaseUnits)} {unit}
+                  </p>
+                ) : null}
               </div>
             </div>
           </fieldset>
@@ -1199,7 +1463,14 @@ export function DefectiveMeterCalculator() {
               {hasEstimate
                 ? `${formatQuantity(estimate.units)} ${
                     estimate.unit
-                  } assessed at ${formatQuantity(
+                  } billed${
+                    form.sundryType === "normal"
+                      ? ""
+                      : ` · ${sundryTypeLabel(
+                          form.sundryType,
+                          parseAmount(form.enforcementPercent),
+                        )}`
+                  } at ${formatQuantity(
                     estimate.assessment.perDayUnits,
                   )} ${estimate.unit}/day over ${estimate.assessment.defectiveDays} days.`
                 : "Enter the defective period and meter readings to generate the assessed bill."}
@@ -1227,7 +1498,9 @@ export function DefectiveMeterCalculator() {
                 </strong>
               </div>
               <div>
-                <span>Assessed units</span>
+                <span>
+                  {form.sundryType === "normal" ? "Assessed units" : "Billed units"}
+                </span>
                 <strong>
                   {hasEstimate
                     ? formatQuantity(estimate.units)

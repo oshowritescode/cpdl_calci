@@ -243,6 +243,15 @@ export default function GuidePage() {
               the defective period, however long it is.
             </p>
 
+            <p>
+              Use the <strong>Sundry type</strong> selector when the case needs
+              more than the normal assessment. <strong>Normal</strong> bills the
+              assessed units. <strong>Enforcement</strong> adds an editable
+              percentage, so 40% bills 140% of the assessed units.{" "}
+              <strong>Revision</strong> lets you enter the final units manually,
+              and those units are billed instead of the assessment.
+            </p>
+
             <h3>Tariff periods and electricity duty</h3>
             <p>
               The billing window is split automatically at{" "}
@@ -466,7 +475,10 @@ export default function GuidePage() {
                 </li>
                 <li>
                   A print layout that opens the browser print dialog; choose
-                  “Save as PDF” to keep the net statement.
+                  “Save as PDF” to keep the net statement. The defective
+                  assessment starts on its own page, and net amounts are marked{" "}
+                  <strong>(Credit)</strong> or <strong>(Debit)</strong> instead
+                  of using a minus sign.
                 </li>
               </ul>
             </div>

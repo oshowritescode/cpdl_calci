@@ -4242,6 +4242,50 @@ input[type="number"]::-webkit-inner-spin-button {
   font-weight: 600;
 }
 
+.net-result {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.net-result > div {
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.net-result span {
+  display: block;
+  color: var(--ink-500);
+  font-family: var(--font-mono), "Consolas", monospace;
+  font-size: calc(9.5px * var(--font-scale));
+  letter-spacing: 0.01em;
+}
+
+.net-result strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-900);
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.net-result .is-net {
+  border-color: var(--panel);
+  background: var(--panel);
+}
+
+.net-result .is-net span {
+  color: var(--panel-muted);
+}
+
+.net-result .is-net strong {
+  color: var(--panel-ink);
+}
+
 .net-calculation {
   display: grid;
   gap: 6px;
@@ -4376,7 +4420,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   @page net-summary {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 0;
   }
 
   .net-page {
@@ -4435,6 +4479,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   body {
     display: block;
+    min-height: 0;
     font-size: 10.5px;
   }
 
@@ -5110,6 +5155,17 @@ input[type="number"]::-webkit-inner-spin-button {
     border: 0 !important;
     box-shadow: none !important;
     break-inside: auto;
+    overflow: visible !important;
+  }
+
+  .net-page {
+    padding: 10mm !important;
+  }
+
+  .net-defective-section {
+    padding-top: 10mm !important;
+    break-before: page;
+    break-inside: avoid;
   }
 
   .net-hero {
@@ -5312,6 +5368,24 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-formula {
     padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .net-result {
+    gap: 6px;
+    margin-top: 8px;
+    break-inside: avoid;
+  }
+
+  .net-result > div {
+    padding: 8px 10px;
+  }
+
+  .net-result span {
+    font-size: 8.5px;
+  }
+
+  .net-result strong {
     font-size: 12px;
   }
 }

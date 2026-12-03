@@ -12,6 +12,7 @@ import {
   formatCurrency,
   formatDate,
   formatFullDate,
+  formatNetAmount,
   formatQuantity,
 } from "@/lib/format";
 import { getSubtypeLabel } from "@/lib/tariff";
@@ -27,6 +28,19 @@ function formatMoneyValue(value: string): string {
 
   const numeric = Number(trimmed.replace(/,/g, ""));
   return Number.isFinite(numeric) ? formatCurrency(numeric) : `₹${trimmed}`;
+}
+
+function sundryTypeLabel(
+  type: "normal" | "enforcement" | "revision" | undefined,
+  percent: number | undefined,
+): string {
+  if (type === "enforcement") {
+    return `Enforcement (+${formatQuantity(percent ?? 0)}%)`;
+  }
+
+  if (type === "revision") return "Revision (manual units)";
+
+  return "Normal";
 }
 
 export function displayConsumer(
@@ -76,6 +90,10 @@ export function NetSummaryDocument({
   const details = displayConsumer(consumer, latest);
   const selectedDefectiveRow =
     latest?.defective?.rows.find((row) => row.selected) ?? null;
+  const sundryType = latest?.defective?.sundryType ?? "normal";
+  const baseDefectiveUnits = latest?.defective?.assessedUnits ?? 0;
+  const billedDefectiveUnits =
+    latest?.defective?.billedUnits ?? baseDefectiveUnits;
 
   return (
     <section className="card net-card" id={id}>
@@ -140,7 +158,7 @@ export function NetSummaryDocument({
                 <th scope="row">Net amount</th>
                 <td>
                   <strong className="net-credit">
-                    {formatCurrency(net.netTotal)}
+                    {formatNetAmount(net.netTotal)}
                   </strong>
                 </td>
               </tr>
@@ -190,7 +208,7 @@ export function NetSummaryDocument({
                     <td className="num">
                       {row.isUnits
                         ? formatQuantity(net.net[row.key])
-                        : formatCurrency(net.net[row.key])}
+                        : formatNetAmount(net.net[row.key])}
                     </td>
                   </tr>
                 ))}
@@ -200,11 +218,11 @@ export function NetSummaryDocument({
                   <td>Subtotal</td>
                   <td className="num">{formatCurrency(net.toBeTotal)}</td>
                   <td className="num">{formatCurrency(net.alreadyTotal)}</td>
-                  <td className="num">{formatCurrency(net.netTotal)}</td>
+                  <td className="num">{formatNetAmount(net.netTotal)}</td>
                 </tr>
                 <tr className="grand">
                   <td colSpan={3}>Grand total net amount</td>
-                  <td className="num">{formatCurrency(net.netTotal)}</td>
+                  <td className="num">{formatNetAmount(net.netTotal)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -272,7 +290,7 @@ export function NetSummaryDocument({
         </section>
 
         {latest?.defective ? (
-          <section className="net-section">
+          <section className="net-section net-defective-section">
             <h3>2. Defective period assessment</h3>
             <dl className="net-params">
               <div>
@@ -293,9 +311,24 @@ export function NetSummaryDocument({
                 </dd>
               </div>
               <div>
-                <dt>Assessed units</dt>
+                <dt>Base assessed units</dt>
                 <dd>
-                  {formatQuantity(latest.defective.assessedUnits)} {latest.unit}
+                  {formatQuantity(baseDefectiveUnits)} {latest.unit}
+                </dd>
+              </div>
+              <div>
+                <dt>Sundry type</dt>
+                <dd>
+                  {sundryTypeLabel(
+                    sundryType,
+                    latest.defective.enforcementPercent,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Billed units</dt>
+                <dd>
+                  {formatQuantity(billedDefectiveUnits)} {latest.unit}
                 </dd>
               </div>
             </dl>
@@ -329,7 +362,7 @@ export function NetSummaryDocument({
                       <td>
                         {row.fromReading !== undefined &&
                         row.toReading !== undefined
-                          ? `${formatQuantity(row.fromReading)} → ${formatQuantity(row.toReading)}`
+                          ? `${formatQuantity(row.fromReading)} - ${formatQuantity(row.toReading)}`
                           : "—"}
                       </td>
                       <td className="num">{formatQuantity(row.days)}</td>
@@ -359,9 +392,29 @@ export function NetSummaryDocument({
                 {formatQuantity(latest.defective.perDayUnits)} {latest.unit}/day ×{" "}
                 {formatQuantity(latest.defective.defectiveDays)} days ={" "}
                 <strong>
-                  {formatQuantity(latest.defective.assessedUnits)} {latest.unit}
+                  {formatQuantity(baseDefectiveUnits)} {latest.unit}
                 </strong>
               </p>
+              {sundryType === "enforcement" ? (
+                <p>
+                  {formatQuantity(baseDefectiveUnits)} {latest.unit} ×{" "}
+                  {formatQuantity(
+                    100 + (latest.defective.enforcementPercent ?? 0),
+                  )}
+                  % ={" "}
+                  <strong>
+                    {formatQuantity(billedDefectiveUnits)} {latest.unit}
+                  </strong>
+                </p>
+              ) : null}
+              {sundryType === "revision" ? (
+                <p>
+                  Revision units entered manually ={" "}
+                  <strong>
+                    {formatQuantity(billedDefectiveUnits)} {latest.unit}
+                  </strong>
+                </p>
+              ) : null}
             </div>
 
             {latest.defective.rows.some(
@@ -478,11 +531,20 @@ export function NetSummaryDocument({
 
         <section className="net-section">
           <h3>{latest?.defective ? "4" : "3"}. Net calculation</h3>
-          <p className="net-formula">
-            {formatCurrency(net.toBeTotal)} −{" "}
-            {formatCurrency(net.alreadyTotal)} ={" "}
-            <strong>{formatCurrency(net.netTotal)}</strong>
-          </p>
+          <div className="net-result">
+            <div>
+              <span>To be charged</span>
+              <strong>{formatCurrency(net.toBeTotal)}</strong>
+            </div>
+            <div>
+              <span>Already charged</span>
+              <strong>{formatCurrency(net.alreadyTotal)}</strong>
+            </div>
+            <div className="is-net">
+              <span>Net amount</span>
+              <strong>{formatNetAmount(net.netTotal)}</strong>
+            </div>
+          </div>
         </section>
       </div>
     </section>

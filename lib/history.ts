@@ -54,11 +54,16 @@ export interface HistoryDefectiveRow {
   selected: boolean;
 }
 
+export type SundryType = "normal" | "enforcement" | "revision";
+
 export interface HistoryDefective {
   rows: HistoryDefectiveRow[];
   perDayUnits: number;
   defectiveDays: number;
   assessedUnits: number;
+  sundryType?: SundryType;
+  enforcementPercent?: number;
+  billedUnits?: number;
 }
 
 export type HistorySnapshot = Omit<HistoryEntry, "id" | "createdAt">;
@@ -142,7 +147,15 @@ function isDefective(value: unknown): value is HistoryDefective {
     defective.rows.every(isDefectiveRow) &&
     isNumber(defective.perDayUnits) &&
     isNumber(defective.defectiveDays) &&
-    isNumber(defective.assessedUnits)
+    isNumber(defective.assessedUnits) &&
+    (defective.sundryType === undefined ||
+      defective.sundryType === "normal" ||
+      defective.sundryType === "enforcement" ||
+      defective.sundryType === "revision") &&
+    (defective.enforcementPercent === undefined ||
+      isNumber(defective.enforcementPercent)) &&
+    (defective.billedUnits === undefined ||
+      isNumber(defective.billedUnits))
   );
 }
 
