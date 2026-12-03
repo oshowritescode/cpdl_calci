@@ -592,6 +592,8 @@ export function DefectiveMeterCalculator() {
               label: readingPeriodLabel(index),
               from: source.from,
               to: source.to,
+              fromReading: Number(source.fromReading),
+              toReading: Number(source.toReading),
               days: result.days,
               units: result.units,
               perDay: result.perDay,

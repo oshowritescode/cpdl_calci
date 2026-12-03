@@ -46,6 +46,8 @@ export interface HistoryDefectiveRow {
   label: string;
   from: string;
   to: string;
+  fromReading?: number;
+  toReading?: number;
   days: number;
   units: number;
   perDay: number;
@@ -121,6 +123,8 @@ function isDefectiveRow(value: unknown): value is HistoryDefectiveRow {
     typeof row.label === "string" &&
     typeof row.from === "string" &&
     typeof row.to === "string" &&
+    (row.fromReading === undefined || isNumber(row.fromReading)) &&
+    (row.toReading === undefined || isNumber(row.toReading)) &&
     isNumber(row.days) &&
     isNumber(row.units) &&
     isNumber(row.perDay) &&

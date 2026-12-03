@@ -7,7 +7,7 @@ import {
   type LedgerEntry,
 } from "@/lib/ledger";
 import { buildNetSummary, NET_ROWS } from "@/lib/net";
-import { formatCurrency, formatDate, formatQuantity } from "@/lib/format";
+import { formatCurrency, formatDate, formatFullDate, formatQuantity } from "@/lib/format";
 import { getSubtypeLabel } from "@/lib/tariff";
 
 function valueOrDash(value: string): string {
@@ -60,6 +60,8 @@ export function NetSummaryDocument({
   const visibleLedger = ledger.filter((entry) => !isBlankLedgerEntry(entry));
   const net = buildNetSummary(latest, visibleLedger);
   const details = displayConsumer(consumer, latest);
+  const selectedDefectiveRow =
+    latest?.defective?.rows.find((row) => row.selected) ?? null;
 
   return (
     <section className="card net-card" id={id}>
@@ -258,7 +260,7 @@ export function NetSummaryDocument({
               <div>
                 <dt>Defective period</dt>
                 <dd>
-                  {formatDate(latest.from)} – {formatDate(latest.to)}
+                  {formatFullDate(latest.from)} – {formatFullDate(latest.to)}
                 </dd>
               </div>
               <div>
@@ -286,6 +288,7 @@ export function NetSummaryDocument({
                   <tr>
                     <th scope="col">Base period</th>
                     <th scope="col">Metered period</th>
+                    <th scope="col">Meter readings</th>
                     <th scope="col" className="num">
                       Days
                     </th>
@@ -303,7 +306,13 @@ export function NetSummaryDocument({
                     <tr key={`${row.label}-${index}`}>
                       <td>{row.label}</td>
                       <td>
-                        {formatDate(row.from)} – {formatDate(row.to)}
+                        {formatFullDate(row.from)} – {formatFullDate(row.to)}
+                      </td>
+                      <td>
+                        {row.fromReading !== undefined &&
+                        row.toReading !== undefined
+                          ? `${formatQuantity(row.fromReading)} → ${formatQuantity(row.toReading)}`
+                          : "—"}
                       </td>
                       <td className="num">{formatQuantity(row.days)}</td>
                       <td className="num">{formatQuantity(row.units)}</td>
@@ -315,9 +324,42 @@ export function NetSummaryDocument({
               </table>
             </div>
 
+            <div className="net-calculation">
+              <p>
+                {formatQuantity(selectedDefectiveRow?.units ?? latest.defective.assessedUnits)}{" "}
+                {latest.unit} ÷{" "}
+                {formatQuantity(
+                  selectedDefectiveRow?.days ?? latest.defective.defectiveDays,
+                )}{" "}
+                days ={" "}
+                <strong>
+                  {formatQuantity(latest.defective.perDayUnits)} {latest.unit}
+                  /day
+                </strong>
+              </p>
+              <p>
+                {formatQuantity(latest.defective.perDayUnits)} {latest.unit}/day ×{" "}
+                {formatQuantity(latest.defective.defectiveDays)} days ={" "}
+                <strong>
+                  {formatQuantity(latest.defective.assessedUnits)} {latest.unit}
+                </strong>
+              </p>
+            </div>
+
+            {latest.defective.rows.some(
+              (row) =>
+                row.fromReading === undefined || row.toReading === undefined,
+            ) ? (
+              <p className="net-empty">
+                Meter readings were not recorded for this older saved
+                calculation. Recalculate the defective period to include the
+                readings in this assessment.
+              </p>
+            ) : null}
+
             <p className="net-empty">
-              The highest per-day consumption is applied to every day of the
-              defective period.
+              The highest per-day consumption from the correctly metered
+              periods is applied to every day of the defective period.
             </p>
           </section>
         ) : null}
