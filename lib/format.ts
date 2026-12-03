@@ -17,10 +17,7 @@ export function formatQuantity(value: number): string {
 
 export function formatNetAmount(value: number): string {
   const rounded = Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
-  const amount = formatCurrency(Math.abs(rounded));
-  if (rounded === 0) return amount;
-
-  return `${amount} (${rounded < 0 ? "Credit" : "Debit"})`;
+  return formatCurrency(Math.abs(rounded));
 }
 
 export function formatMonths(value: number): string {
@@ -117,7 +114,6 @@ function threeDigitWords(value: number): string {
 
 export function amountInWords(value: number): string {
   const rounded = Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
-  const negative = rounded < 0;
   const absolute = Math.abs(rounded);
   const rupees = Math.floor(absolute);
   const paise = Math.round((absolute - rupees) * 100);
@@ -136,10 +132,8 @@ export function amountInWords(value: number): string {
   const rupeesInWords = groups.join(" ") || "Zero";
   const paiseInWords =
     paise > 0 ? ` and ${twoDigitWords(paise)} Paise` : "";
-  const direction =
-    rounded === 0 ? "" : negative ? " (Credit)" : " (Debit)";
 
-  return `Rupees ${rupeesInWords}${paiseInWords} Only${direction}`;
+  return `Rupees ${rupeesInWords}${paiseInWords} Only`;
 }
 
 export function formatTimestamp(value: string): string {

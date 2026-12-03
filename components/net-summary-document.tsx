@@ -173,7 +173,7 @@ export function NetSummaryDocument({
         <section className="net-section">
           <div className="net-section-head">
             <h3>Charge-wise net summary</h3>
-            <span>Positive = recover · Negative = excess already charged</span>
+            <span>Difference between to be charged and already charged</span>
           </div>
           <div className="table-wrap">
             <table className="data-table net-compare net-charges">
