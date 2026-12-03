@@ -3,14 +3,12 @@
 A Next.js conversion of the CPDL sundry billing worksheet. The portal has five
 working areas:
 
-- **To be charged** — consumer credentials plus an estimate calculator with
-  prorated billing days, date-wise tariff periods, tariff-wise energy slabs,
-  automatic electricity duty, MC tax, 85% fixed-charge load and FPPCA.
-- **Defective meter** — an assessment calculator for defective, stuck, stopped
-  or burnt meters under JERC clause 7.12. It derives per-day consumption from
-  meter readings over correctly metered periods and applies the highest per-day
-  rate to every day of the defective period, however long it is. The case is
-  saved in this browser until you clear it with New case.
+- **To be charged** — consumer credentials plus a sundry calculator with three
+  types. **Normal** estimates charges from entered consumption and prorated
+  billing days. **Enforcement** and **Revision** assess a defective meter from
+  base-period readings under JERC clause 7.12, then bill the enforced percentage
+  or manually revised units. Every type shows the full tariff-period and slab
+  breakup.
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet
@@ -46,8 +44,8 @@ npm start
 
 ```text
 app/
-  to-be-charged/     Consumer credentials and sundry estimate
-  defective-meter/   JERC 7.12 defective-meter assessment
+  to-be-charged/     Consumer credentials and combined sundry calculator
+  defective-meter/   Combined calculator opened in enforcement mode
   already-charged/   Charge entry sheet
   net-summary/       To-be vs already-charged net statement
   history/           Locally stored calculation history
@@ -55,8 +53,10 @@ app/
   globals.css        Design system and responsive/print styles
 components/
   consumer-details.tsx
+  sundry-workspace.tsx
   tariff-calculator.tsx
   defective-meter-calculator.tsx
+  bill-breakup.tsx
   charged-ledger.tsx
   net-summary.tsx
   calculation-history.tsx

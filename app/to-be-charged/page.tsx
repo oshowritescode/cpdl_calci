@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ConsumerDetailsCard } from "@/components/consumer-details";
-import { TariffCalculator } from "@/components/tariff-calculator";
+import { SundryWorkspace } from "@/components/sundry-workspace";
 
 export const metadata: Metadata = {
   title: "To be charged",
   description:
-    "Estimate tariff-wise electricity charges for an upcoming billing period.",
+    "Prepare a sundry estimate for normal, enforcement or revision billing, with full tariff and defective-period details.",
 };
 
 export default function ToBeChargedPage() {
@@ -15,15 +15,15 @@ export default function ToBeChargedPage() {
       <PageHeader
         section="Sundry billing · 01"
         title="To be charged"
-        description="Prepare a tariff-wise estimate for an upcoming billing period. Consumption is split across tariff periods and prorated to the elapsed days, and every charge head is itemised."
+        description="Choose Normal for a straightforward consumption estimate, or Enforcement and Revision to assess a defective meter with base-period readings and bill the result."
         facts={[
-          { label: "Calculation", value: "Elapsed days" },
+          { label: "Sundry types", value: "Normal · Enforcement · Revision" },
           { label: "Amounts", value: "INR (₹)" },
         ]}
       />
       <div className="workspace-stack">
         <ConsumerDetailsCard />
-        <TariffCalculator />
+        <SundryWorkspace defaultSundryType="normal" />
       </div>
     </div>
   );

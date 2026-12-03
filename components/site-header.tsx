@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Calculator,
-  CircleAlert,
   History as HistoryIcon,
   Menu,
   Scale,
@@ -20,11 +19,6 @@ const navigation = [
     href: "/to-be-charged",
     label: "To be charged",
     icon: Calculator,
-  },
-  {
-    href: "/defective-meter",
-    label: "Defective meter",
-    icon: CircleAlert,
   },
   {
     href: "/already-charged",

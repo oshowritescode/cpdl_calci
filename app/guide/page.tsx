@@ -138,15 +138,15 @@ export default function GuidePage() {
 
           <div className="guide-body">
             <p>
-              The portal has five working areas. <strong>To be charged</strong>{" "}
-              prepares an itemised estimate for an upcoming billing period and
-              captures the consumer credentials. <strong>Defective meter</strong>{" "}
-              assesses units under JERC clause 7.12 when a meter is defective,
-              stuck, stopped or burnt. <strong>Already charged</strong> is a
-              spreadsheet-style sheet for charges that have already been applied.{" "}
-              <strong>Net summary</strong> compares the two and prints a net
-              statement. <strong>History</strong> lists the estimates you have
-              calculated in this browser.
+              The portal has four working areas. <strong>To be charged</strong>{" "}
+              prepares an itemised estimate for an upcoming billing period,
+              captures the consumer credentials, and also handles defective
+              meters through the Normal, Enforcement and Revision sundry types.{" "}
+              <strong>Already charged</strong> is a spreadsheet-style sheet for
+              charges that have already been applied. <strong>Net summary</strong>{" "}
+              compares the two and prints a net statement.{" "}
+              <strong>History</strong> lists the estimates you have calculated in
+              this browser.
             </p>
             <p>
               There is no login and no server-side account. Inputs stay on the
@@ -165,9 +165,10 @@ export default function GuidePage() {
                   It is saved to browser history automatically.
                 </li>
                 <li>
-                  If the meter is defective, stuck, stopped or burnt, open{" "}
-                  <Link href="/defective-meter">Defective meter</Link> and enter
-                  the available consumption history before calculating.
+                  If the meter is defective, stuck, stopped or burnt, choose{" "}
+                  <strong>Enforcement</strong> or <strong>Revision</strong> in the
+                  sundry type selector and enter the base-period readings before
+                  calculating.
                 </li>
                 <li>
                   Record previous billing in{" "}
@@ -230,10 +231,12 @@ export default function GuidePage() {
 
             <h3>Defective or stuck meters</h3>
             <p>
-              Use the <Link href="/defective-meter">Defective meter</Link> page
-              when the meter is defective, stuck, stopped or burnt. Enter the
-              defective period first, then add the meter readings for each
-              correctly metered period you want to compare. The first row is the{" "}
+              On the <Link href="/to-be-charged">To be charged</Link> page,
+              choose <strong>Enforcement</strong> or <strong>Revision</strong>{" "}
+              in the sundry type selector when the meter is defective, stuck,
+              stopped or burnt. Enter the defective period first, then add the
+              meter readings for each correctly metered period you want to
+              compare. The first row is the{" "}
               <strong>corresponding base period</strong> and the second is the{" "}
               <strong>preceding base period</strong>. Per-day consumption is
               calculated as{" "}

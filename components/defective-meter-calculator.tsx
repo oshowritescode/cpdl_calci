@@ -57,6 +57,7 @@ import {
   CONSUMER_UPDATED_EVENT,
   readConsumer,
 } from "@/lib/consumer";
+import { BillBreakup } from "@/components/bill-breakup";
 
 interface FormState {
   from: string;
@@ -353,7 +354,11 @@ function buildReport(
   return lines.join("\n");
 }
 
-export function DefectiveMeterCalculator() {
+export function DefectiveMeterCalculator({
+  sundryType: controlledSundryType,
+}: {
+  sundryType?: SundryType;
+} = {}) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
   const [estimate, setEstimate] = useState<Estimate | null>(null);
@@ -464,12 +469,14 @@ export function DefectiveMeterCalculator() {
     [form.rows, liveDays],
   );
 
+  const activeSundryType: SundryType =
+    controlledSundryType ?? form.sundryType;
   const liveBaseUnits = liveAssessment
     ? liveAssessment.assessedUnits
     : null;
   const liveBilledUnits = billedUnitsFor(
     liveBaseUnits,
-    form.sundryType,
+    activeSundryType,
     form.enforcementPercent,
     form.revisionUnits,
   );
@@ -601,7 +608,7 @@ export function DefectiveMeterCalculator() {
     const revisionUnits = parseAmount(form.revisionUnits);
 
     if (
-      form.sundryType === "enforcement" &&
+      activeSundryType === "enforcement" &&
       (form.enforcementPercent.trim() === "" ||
         !Number.isFinite(enforcementPercent) ||
         enforcementPercent < 0)
@@ -611,7 +618,7 @@ export function DefectiveMeterCalculator() {
     }
 
     if (
-      form.sundryType === "revision" &&
+      activeSundryType === "revision" &&
       (form.revisionUnits.trim() === "" ||
         !Number.isFinite(revisionUnits) ||
         revisionUnits < 0)
@@ -622,7 +629,7 @@ export function DefectiveMeterCalculator() {
     const billedUnits = liveAssessment
       ? billedUnitsFor(
           liveAssessment.assessedUnits,
-          form.sundryType,
+          activeSundryType,
           form.enforcementPercent,
           form.revisionUnits,
         )
@@ -726,13 +733,13 @@ export function DefectiveMeterCalculator() {
         perDayUnits: liveAssessment.perDayUnits,
         defectiveDays: liveAssessment.defectiveDays,
         assessedUnits: liveAssessment.assessedUnits,
-        sundryType: form.sundryType,
+        sundryType: activeSundryType,
         enforcementPercent:
-          form.sundryType === "enforcement" ? enforcementPercent : undefined,
+          activeSundryType === "enforcement" ? enforcementPercent : undefined,
         billedUnits,
       },
       note: `Defective meter · ${sundryTypeLabel(
-        form.sundryType,
+        activeSundryType,
         enforcementPercent,
       )} · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
     });
@@ -768,7 +775,7 @@ export function DefectiveMeterCalculator() {
         from: form.from,
         to: form.to,
         rows: form.rows,
-        sundryType: form.sundryType,
+        sundryType: activeSundryType,
         enforcementPercent: form.enforcementPercent,
         revisionUnits: form.revisionUnits,
       },
@@ -1192,28 +1199,39 @@ export function DefectiveMeterCalculator() {
             ) : null}
 
             <div className="form-grid">
-              <div className="field">
-                <label className="field-label" htmlFor="defective-sundry-type">
-                  Sundry type
-                </label>
-                <div className="select-wrap">
-                  <select
-                    id="defective-sundry-type"
-                    className="control"
-                    value={form.sundryType}
-                    onChange={(event) =>
-                      handleSundryTypeChange(event.target.value as SundryType)
-                    }
+              {controlledSundryType === undefined ? (
+                <div className="field">
+                  <label
+                    className="field-label"
+                    htmlFor="defective-sundry-type"
                   >
-                    <option value="normal">Normal</option>
-                    <option value="enforcement">Enforcement</option>
-                    <option value="revision">Revision</option>
-                  </select>
-                  <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
+                    Sundry type
+                  </label>
+                  <div className="select-wrap">
+                    <select
+                      id="defective-sundry-type"
+                      className="control"
+                      value={activeSundryType}
+                      onChange={(event) =>
+                        handleSundryTypeChange(
+                          event.target.value as SundryType,
+                        )
+                      }
+                    >
+                      <option value="normal">Normal</option>
+                      <option value="enforcement">Enforcement</option>
+                      <option value="revision">Revision</option>
+                    </select>
+                    <ChevronDown
+                      size={16}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
-              {form.sundryType === "enforcement" ? (
+              {activeSundryType === "enforcement" ? (
                 <div className="field">
                   <label
                     className="field-label"
@@ -1264,7 +1282,7 @@ export function DefectiveMeterCalculator() {
                 </div>
               ) : null}
 
-              {form.sundryType === "revision" ? (
+              {activeSundryType === "revision" ? (
                 <div className="field">
                   <label
                     className="field-label"
@@ -1406,7 +1424,7 @@ export function DefectiveMeterCalculator() {
 
               <div className="field">
                 <span className="field-label">
-                  {form.sundryType === "normal"
+                  {activeSundryType === "normal"
                     ? "Assessed consumption for this period"
                     : "Billed consumption for this period"}
                 </span>
@@ -1418,7 +1436,7 @@ export function DefectiveMeterCalculator() {
                   </strong>
                   <span className="readout-unit">{unit}</span>
                 </div>
-                {form.sundryType !== "normal" && liveBaseUnits !== null ? (
+                {activeSundryType !== "normal" && liveBaseUnits !== null ? (
                   <p className="form-section-note">
                     Base assessment: {formatQuantity(liveBaseUnits)} {unit}
                   </p>
@@ -1464,10 +1482,10 @@ export function DefectiveMeterCalculator() {
                 ? `${formatQuantity(estimate.units)} ${
                     estimate.unit
                   } billed${
-                    form.sundryType === "normal"
+                    activeSundryType === "normal"
                       ? ""
                       : ` · ${sundryTypeLabel(
-                          form.sundryType,
+                          activeSundryType,
                           parseAmount(form.enforcementPercent),
                         )}`
                   } at ${formatQuantity(
@@ -1499,7 +1517,7 @@ export function DefectiveMeterCalculator() {
               </div>
               <div>
                 <span>
-                  {form.sundryType === "normal" ? "Assessed units" : "Billed units"}
+                  {activeSundryType === "normal" ? "Assessed units" : "Billed units"}
                 </span>
                 <strong>
                   {hasEstimate
@@ -1680,10 +1698,12 @@ export function DefectiveMeterCalculator() {
         </section>
       </aside>
 
-      <section className="card breakup-card assessment-card">
+      <BillBreakup estimate={estimate} />
+
+      <section className="card assessment-card">
         <div className="card-head">
           <div className="card-heading">
-            <span className="card-index">02</span>
+            <span className="card-index">03</span>
             <div>
               <h2>Per-day assessment</h2>
               <p className="card-sub">
@@ -1777,11 +1797,24 @@ export function DefectiveMeterCalculator() {
                 </strong>
               </div>
               <div>
-                <span>Assessed units for the period</span>
+                <span>
+                  {activeSundryType === "normal"
+                    ? "Assessed units for the period"
+                    : "Base assessed units"}
+                </span>
                 <strong>
-                  {formatQuantity(estimate.units)} {estimate.unit}
+                  {formatQuantity(estimate.assessment.assessedUnits)}{" "}
+                  {estimate.unit}
                 </strong>
               </div>
+              {activeSundryType !== "normal" ? (
+                <div>
+                  <span>Billed units</span>
+                  <strong>
+                    {formatQuantity(estimate.units)} {estimate.unit}
+                  </strong>
+                </div>
+              ) : null}
             </div>
 
             <p className="assessment-footnote">
