@@ -14,7 +14,11 @@ import {
 import { readHistory, HISTORY_UPDATED_EVENT } from "@/lib/history";
 import { readLedger, LEDGER_UPDATED_EVENT } from "@/lib/ledger";
 import { buildNetSummary } from "@/lib/net";
-import { formatCurrency, formatNetAmount, formatQuantity } from "@/lib/format";
+import {
+  formatCurrency,
+  formatNetAmountWithDirection,
+  formatQuantity,
+} from "@/lib/format";
 
 export function ConsumerDetailsCard() {
   const [details, setDetails] = useState<ConsumerDetails>(EMPTY_CONSUMER);
@@ -279,7 +283,7 @@ export function ConsumerDetailsCard() {
         <div className="field">
           <span className="field-label">Net amount</span>
           <div className={`readout${ready ? "" : " is-empty"}`}>
-            <strong>{formatNetAmount(credit.amount)}</strong>
+            <strong>{formatNetAmountWithDirection(credit.amount)}</strong>
             <span className="readout-unit">INR</span>
           </div>
         </div>

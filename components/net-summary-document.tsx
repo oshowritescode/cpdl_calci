@@ -13,6 +13,7 @@ import {
   formatDate,
   formatFullDate,
   formatNetAmount,
+  formatNetAmountWithDirection,
   formatQuantity,
 } from "@/lib/format";
 import { getSubtypeLabel } from "@/lib/tariff";
@@ -158,7 +159,7 @@ export function NetSummaryDocument({
                 <th scope="row">Net amount</th>
                 <td>
                   <strong className="net-credit">
-                    {formatNetAmount(net.netTotal)}
+                    {formatNetAmountWithDirection(net.netTotal)}
                   </strong>
                 </td>
               </tr>
@@ -222,7 +223,9 @@ export function NetSummaryDocument({
                 </tr>
                 <tr className="grand">
                   <td colSpan={3}>Grand total net amount</td>
-                  <td className="num">{formatNetAmount(net.netTotal)}</td>
+                  <td className="num">
+                    {formatNetAmountWithDirection(net.netTotal)}
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -542,7 +545,7 @@ export function NetSummaryDocument({
             </div>
             <div className="is-net">
               <span>Net amount</span>
-              <strong>{formatNetAmount(net.netTotal)}</strong>
+              <strong>{formatNetAmountWithDirection(net.netTotal)}</strong>
             </div>
           </div>
         </section>

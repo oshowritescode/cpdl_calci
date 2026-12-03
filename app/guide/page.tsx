@@ -479,9 +479,9 @@ export default function GuidePage() {
                 <li>
                   A print layout that opens the browser print dialog; choose
                   “Save as PDF” to keep the net statement. The defective
-                  assessment starts on its own page, and net amounts are marked{" "}
-                  <strong>(Credit)</strong> or <strong>(Debit)</strong> instead
-                  of using a minus sign.
+                  assessment starts on its own page. Charge-wise net figures
+                  carry a negative sign where needed, and the final net amount is
+                  marked <strong>(Credit)</strong> or <strong>(Debit)</strong>.
                 </li>
               </ul>
             </div>
