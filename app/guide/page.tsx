@@ -477,14 +477,14 @@ export default function GuidePage() {
                   subtotal and grand net amount.
                 </li>
                 <li>
-                  A base-period assessment section with the readings, the
-                  selected per-day consumption and the assessed units for every
-                  sundry type.
+                  The tariff-period calculation behind the estimate, followed
+                  immediately by the entry-wise already-charged table. Both start
+                  on a fresh page after the charge-wise summary.
                 </li>
                 <li>
-                  The tariff-period calculation behind the estimate and the
-                  entry-wise already-charged table. The to-be-charged part starts
-                  on a fresh page, followed by the assessment.
+                  A base-period assessment section with the readings, the
+                  selected per-day consumption and the assessed units for every
+                  sundry type, starting on its own page.
                 </li>
                 <li>
                   A print layout that opens the browser print dialog; choose

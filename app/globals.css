@@ -5226,8 +5226,6 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 
   .net-defective-section {
-    padding-top: 10mm !important;
-    break-before: page;
     break-inside: avoid;
   }
 

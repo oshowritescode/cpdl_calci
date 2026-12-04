@@ -311,12 +311,103 @@ export function NetSummaryDocument({
           )}
         </section>
 
+        <section className="net-section">
+          <h3>2. Already charged — entry-wise details</h3>
+          {visibleLedger.length > 0 ? (
+            <div className="table-wrap">
+              <table className="data-table net-ledger">
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">From</th>
+                    <th scope="col">To</th>
+                    <th scope="col" className="num">
+                      Units
+                    </th>
+                    <th scope="col" className="num">
+                      Energy
+                    </th>
+                    <th scope="col" className="num">
+                      Fixed
+                    </th>
+                    <th scope="col" className="num">
+                      MC
+                    </th>
+                    <th scope="col" className="num">
+                      ED
+                    </th>
+                    <th scope="col" className="num">
+                      Solar
+                    </th>
+                    <th scope="col" className="num">
+                      FPPCA
+                    </th>
+                    <th scope="col" className="num">
+                      Others
+                    </th>
+                    <th scope="col" className="num">
+                      Delay payment charges
+                    </th>
+                    <th scope="col" className="num">
+                      Allowance
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleLedger.map((entry, index) => (
+                    <tr key={entry.id}>
+                      <td>{index + 1}</td>
+                      <td>{entry.from ? formatDate(entry.from) : "—"}</td>
+                      <td>{entry.to ? formatDate(entry.to) : "—"}</td>
+                      <td className="num">
+                        {formatQuantity(numericValue(entry.units))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.energy))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.fixed))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.mc))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.ed))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.solar))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.fppca))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.others))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.late))}
+                      </td>
+                      <td className="num">
+                        {formatCurrency(numericValue(entry.allowance))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="net-empty">
+              Add entries on <Link href="/already-charged">Already charged</Link>{" "}
+              to populate this section.
+            </p>
+          )}
+        </section>
+
         {latest?.defective ? (
           <section className="net-section net-defective-section">
             <h3>
               {isNormalBasePeriod
-                ? "2. Base period assessment"
-                : "2. Defective period assessment"}
+                ? "3. Base period assessment"
+                : "3. Defective period assessment"}
             </h3>
             <dl className="net-params">
               <div>
@@ -487,100 +578,6 @@ export function NetSummaryDocument({
             </p>
           </section>
         ) : null}
-
-        <section className="net-section">
-          <h3>
-            {latest?.defective ? "3" : "2"}. Already charged — entry-wise
-            details
-          </h3>
-          {visibleLedger.length > 0 ? (
-            <div className="table-wrap">
-              <table className="data-table net-ledger">
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">From</th>
-                    <th scope="col">To</th>
-                    <th scope="col" className="num">
-                      Units
-                    </th>
-                    <th scope="col" className="num">
-                      Energy
-                    </th>
-                    <th scope="col" className="num">
-                      Fixed
-                    </th>
-                    <th scope="col" className="num">
-                      MC
-                    </th>
-                    <th scope="col" className="num">
-                      ED
-                    </th>
-                    <th scope="col" className="num">
-                      Solar
-                    </th>
-                    <th scope="col" className="num">
-                      FPPCA
-                    </th>
-                    <th scope="col" className="num">
-                      Others
-                    </th>
-                    <th scope="col" className="num">
-                      Delay payment charges
-                    </th>
-                    <th scope="col" className="num">
-                      Allowance
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleLedger.map((entry, index) => (
-                    <tr key={entry.id}>
-                      <td>{index + 1}</td>
-                      <td>{entry.from ? formatDate(entry.from) : "—"}</td>
-                      <td>{entry.to ? formatDate(entry.to) : "—"}</td>
-                      <td className="num">
-                        {formatQuantity(numericValue(entry.units))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.energy))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.fixed))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.mc))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.ed))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.solar))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.fppca))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.others))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.late))}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(numericValue(entry.allowance))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="net-empty">
-              Add entries on <Link href="/already-charged">Already charged</Link>{" "}
-              to populate this section.
-            </p>
-          )}
-        </section>
 
         <section className="net-section">
           <h3>{latest?.defective ? "4" : "3"}. Net calculation</h3>
