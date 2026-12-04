@@ -257,6 +257,13 @@ export default function GuidePage() {
               and those units are billed instead of the assessment.
             </p>
 
+            <p>
+              The <strong>Multiplying factor (MF)</strong> is available in the
+              consumer credentials card and in the calculator. It defaults to 1
+              and must be greater than zero. Meter readings and revised units are
+              multiplied by MF before billing.
+            </p>
+
             <h3>Tariff periods and electricity duty</h3>
             <p>
               The billing window is split automatically at{" "}
@@ -480,10 +487,11 @@ export default function GuidePage() {
                 </li>
                 <li>
                   A print layout that opens the browser print dialog; choose
-                  “Save as PDF” to keep the net statement. The defective
-                  assessment starts on its own page. Charge-wise net figures
-                  carry a negative sign where needed, and the final net amount is
-                  marked <strong>(Credit)</strong> or <strong>(Debit)</strong>.
+                  “Save as PDF” to keep the net statement. The sundry type is
+                  printed at the top, the defective assessment starts on its own
+                  page. Charge-wise net figures carry a negative sign where
+                  needed, and the final net amount is marked{" "}
+                  <strong>(Credit)</strong> or <strong>(Debit)</strong>.
                 </li>
               </ul>
             </div>

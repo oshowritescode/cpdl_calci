@@ -96,6 +96,9 @@ export function NetSummaryDocument({
   const baseDefectiveUnits = latest?.defective?.assessedUnits ?? 0;
   const billedDefectiveUnits =
     latest?.defective?.billedUnits ?? baseDefectiveUnits;
+  const defectiveMf = latest?.defective?.mf ?? 1;
+  const revisionBaseUnits =
+    defectiveMf > 0 ? billedDefectiveUnits / defectiveMf : billedDefectiveUnits;
 
   return (
     <section className="card net-card" id={id}>
@@ -104,6 +107,17 @@ export function NetSummaryDocument({
           <p className="net-brand">CPDL · Consumer bill summary</p>
           <h2>Chandigarh Power Distribution Limited</h2>
           <p className="net-sub">Net amount = To be charged − Already charged</p>
+          {latest ? (
+            <p className="net-case">
+              Sundry type:{" "}
+              <strong>
+                {sundryTypeLabel(
+                  sundryType,
+                  latest.defective?.enforcementPercent,
+                )}
+              </strong>
+            </p>
+          ) : null}
         </div>
         <div className="net-generated">
           <span>Generated</span>
@@ -325,6 +339,10 @@ export function NetSummaryDocument({
                 </dd>
               </div>
               <div>
+                <dt>Multiplying factor (MF)</dt>
+                <dd>{formatQuantity(latest.defective.mf ?? 1)}</dd>
+              </div>
+              <div>
                 <dt>Base assessed units</dt>
                 <dd>
                   {formatQuantity(baseDefectiveUnits)} {latest.unit}
@@ -409,6 +427,12 @@ export function NetSummaryDocument({
                   {formatQuantity(baseDefectiveUnits)} {latest.unit}
                 </strong>
               </p>
+              {defectiveMf !== 1 ? (
+                <p>
+                  Meter readings × MF {formatQuantity(defectiveMf)} = units
+                  shown in the base-period table.
+                </p>
+              ) : null}
               {sundryType === "enforcement" ? (
                 <p>
                   {formatQuantity(baseDefectiveUnits)} {latest.unit} ×{" "}
@@ -423,7 +447,8 @@ export function NetSummaryDocument({
               ) : null}
               {sundryType === "revision" ? (
                 <p>
-                  Revision units entered manually ={" "}
+                  Revision units {formatQuantity(revisionBaseUnits)}{" "}
+                  {latest.unit} × MF {formatQuantity(defectiveMf)} ={" "}
                   <strong>
                     {formatQuantity(billedDefectiveUnits)} {latest.unit}
                   </strong>

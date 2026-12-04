@@ -71,7 +71,10 @@ function rowResult(
   };
 }
 
-export function computeReadingRow(row: ReadingRow): ReadingRowResult {
+export function computeReadingRow(
+  row: ReadingRow,
+  multiplyingFactor = 1,
+): ReadingRowResult {
   const allEmpty =
     row.from === "" &&
     row.to === "" &&
@@ -119,7 +122,7 @@ export function computeReadingRow(row: ReadingRow): ReadingRowResult {
     );
   }
 
-  const units = toReading - fromReading;
+  const units = (toReading - fromReading) * multiplyingFactor;
 
   return rowResult(row.id, "valid", null, {
     days,
@@ -147,10 +150,11 @@ export function highestReadingRow(
 export function assessDefectiveConsumption(
   rows: ReadingRow[],
   defectiveDays: number,
+  multiplyingFactor = 1,
 ): DefectiveAssessment | null {
   if (!Number.isFinite(defectiveDays) || defectiveDays <= 0) return null;
 
-  const results = rows.map(computeReadingRow);
+  const results = rows.map((row) => computeReadingRow(row, multiplyingFactor));
   const selected = highestReadingRow(results);
 
   if (selected === null || selected.perDay === null) return null;

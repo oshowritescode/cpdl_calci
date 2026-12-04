@@ -212,6 +212,25 @@ export function ConsumerDetailsCard() {
         </div>
 
         <div className="field">
+          <label className="field-label" htmlFor="consumer-mf">
+            Multiplying factor (MF)
+          </label>
+          <input
+            id="consumer-mf"
+            className="control"
+            type="number"
+            min="0.01"
+            step="0.01"
+            inputMode="decimal"
+            value={details.mf}
+            onChange={(event) => update("mf", event.target.value)}
+            onBlur={(event) => {
+              if (Number(event.target.value) <= 0) update("mf", "1");
+            }}
+          />
+        </div>
+
+        <div className="field">
           <label className="field-label" htmlFor="consumer-division">
             Division
           </label>

@@ -68,6 +68,7 @@ interface FormState {
   subtype: TariffSubtype;
   load: string;
   fppcaPercent: string;
+  mf: string;
   sundryType: SundryType;
   enforcementPercent: string;
   revisionUnits: string;
@@ -78,6 +79,7 @@ interface FormErrors {
   readings?: string;
   load?: string;
   fppcaPercent?: string;
+  mf?: string;
   enforcementPercent?: string;
   revisionUnits?: string;
 }
@@ -87,6 +89,7 @@ type ScalarField =
   | "to"
   | "load"
   | "fppcaPercent"
+  | "mf"
   | "enforcementPercent"
   | "revisionUnits";
 type ReadingField = "from" | "to" | "fromReading" | "toReading";
@@ -117,6 +120,7 @@ const INITIAL_FORM: FormState = {
   subtype: getDefaultSubtype("LTDS-II"),
   load: "5",
   fppcaPercent: "0",
+  mf: "1",
   sundryType: "normal",
   enforcementPercent: "40",
   revisionUnits: "",
@@ -184,6 +188,7 @@ function readDraft(): FormState | null {
       ) as TariffSubtype,
       load: asString(data.load, INITIAL_FORM.load),
       fppcaPercent: asString(data.fppcaPercent, INITIAL_FORM.fppcaPercent),
+      mf: asString(data.mf, INITIAL_FORM.mf),
       sundryType: asSundryType(data.sundryType),
       enforcementPercent: asString(
         data.enforcementPercent,
@@ -226,6 +231,7 @@ function billedUnitsFor(
   type: SundryType,
   enforcementPercent: string,
   revisionUnits: string,
+  multiplyingFactor = 1,
 ): number | null {
   if (baseUnits === null) return null;
 
@@ -249,7 +255,7 @@ function billedUnitsFor(
     const units = parseAmount(revisionUnits);
     if (!Number.isFinite(units) || units < 0) return null;
 
-    return units;
+    return units * multiplyingFactor;
   }
 
   return baseUnits;
@@ -262,6 +268,7 @@ interface ReportSource {
   sundryType: SundryType;
   enforcementPercent: string;
   revisionUnits: string;
+  mf: string;
 }
 
 function buildReport(
@@ -274,6 +281,7 @@ function buildReport(
     config.fixedBasis === "connection" ? "connection" : config.fixedBasis;
   const assessment = estimate.assessment;
   const enforcementPercent = parseAmount(source.enforcementPercent);
+  const mf = parseAmount(source.mf);
 
   const readingLines = assessment.rows
     .map((row, index) => {
@@ -295,7 +303,7 @@ function buildReport(
         input ? Number(input.fromReading) : 0,
       )} - ${formatQuantity(
         input ? Number(input.toReading) : 0,
-      )} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
+      )} × MF ${formatQuantity(mf)} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
         row.days ?? 0,
       )} days = ${formatQuantity(row.perDay ?? 0)} ${estimate.unit}/day${selected}`;
     })
@@ -317,6 +325,7 @@ function buildReport(
     `Highest per-day consumption: ${formatQuantity(
       assessment.perDayUnits,
     )} ${estimate.unit}/day (${readingPeriodLabel(assessment.selectedIndex)})`,
+    `Multiplying factor (MF): ${formatQuantity(mf)}`,
     `${periodLabel} days: ${assessment.defectiveDays}`,
     `Base assessed consumption: ${formatQuantity(
       assessment.assessedUnits,
@@ -444,6 +453,18 @@ export function DefectiveMeterCalculator({
       setForm(nextForm);
     }
 
+    const initialMf = parseAmount(initialConsumer.mf);
+    if (
+      initialConsumer.mf.trim() !== "" &&
+      Number.isFinite(initialMf) &&
+      initialMf > 0 &&
+      formRef.current.mf !== initialConsumer.mf
+    ) {
+      const nextForm = { ...formRef.current, mf: initialConsumer.mf };
+      formRef.current = nextForm;
+      setForm(nextForm);
+    }
+
     function syncConsumer() {
       const consumer = readConsumer();
       let nextForm = formRef.current;
@@ -466,6 +487,17 @@ export function DefectiveMeterCalculator({
         changed = true;
       }
 
+      const consumerMf = parseAmount(consumer.mf);
+      if (
+        consumer.mf.trim() !== "" &&
+        Number.isFinite(consumerMf) &&
+        consumerMf > 0 &&
+        nextForm.mf !== consumer.mf
+      ) {
+        nextForm = { ...nextForm, mf: consumer.mf };
+        changed = true;
+      }
+
       if (!changed) return;
 
       formRef.current = nextForm;
@@ -485,6 +517,11 @@ export function DefectiveMeterCalculator({
   const loadUnit = getLoadUnit(config);
   const loadLabel = getLoadLabel(config);
   const subtypeOptions = getSubtypeOptions(form.category);
+  const parsedMf = parseAmount(form.mf);
+  const mf =
+    form.mf.trim() !== "" && Number.isFinite(parsedMf) && parsedMf > 0
+      ? parsedMf
+      : 1;
 
   const liveDays = billingDays(form.from, form.to);
   const liveLoad = form.load.trim() === "" ? null : parseAmount(form.load);
@@ -494,8 +531,8 @@ export function DefectiveMeterCalculator({
       : null;
 
   const liveRows = useMemo(
-    () => form.rows.map(computeReadingRow),
-    [form.rows],
+    () => form.rows.map((row) => computeReadingRow(row, mf)),
+    [form.rows, mf],
   );
 
   const liveBest = useMemo(() => highestReadingRow(liveRows), [liveRows]);
@@ -503,9 +540,9 @@ export function DefectiveMeterCalculator({
   const liveAssessment = useMemo(
     () =>
       liveDays !== null && liveDays > 0
-        ? assessDefectiveConsumption(form.rows, liveDays)
+        ? assessDefectiveConsumption(form.rows, liveDays, mf)
         : null,
-    [form.rows, liveDays],
+    [form.rows, liveDays, mf],
   );
 
   const activeSundryType: SundryType =
@@ -518,6 +555,7 @@ export function DefectiveMeterCalculator({
     activeSundryType,
     form.enforcementPercent,
     form.revisionUnits,
+    mf,
   );
   const liveUnits = liveBilledUnits;
   const invalidRows = liveRows
@@ -552,6 +590,14 @@ export function DefectiveMeterCalculator({
 
   function updateField(field: ScalarField, value: string) {
     setForm({ ...form, [field]: value });
+
+    if (field === "mf") {
+      const consumer = readConsumer();
+      if (consumer.mf !== value) {
+        writeConsumer({ ...consumer, mf: value });
+      }
+    }
+
     clearCalculatedState();
   }
 
@@ -623,6 +669,7 @@ export function DefectiveMeterCalculator({
     const days = billingDays(form.from, form.to);
     const load = parseAmount(form.load);
     const fppcaPercent = parseAmount(form.fppcaPercent);
+    const mfValue = parseAmount(form.mf);
 
     if (!form.from || !form.to) {
       nextErrors.dates = "Select both the from and to dates.";
@@ -647,6 +694,14 @@ export function DefectiveMeterCalculator({
     if (!Number.isFinite(fppcaPercent)) {
       nextErrors.fppcaPercent =
         "Enter a valid FPPCA percentage (negative values are allowed).";
+    }
+
+    if (
+      form.mf.trim() === "" ||
+      !Number.isFinite(mfValue) ||
+      mfValue <= 0
+    ) {
+      nextErrors.mf = "Enter a multiplying factor greater than zero.";
     }
 
     const enforcementPercent = parseAmount(form.enforcementPercent);
@@ -677,6 +732,7 @@ export function DefectiveMeterCalculator({
           activeSundryType,
           form.enforcementPercent,
           form.revisionUnits,
+          mfValue,
         )
       : null;
 
@@ -782,13 +838,14 @@ export function DefectiveMeterCalculator({
         enforcementPercent:
           activeSundryType === "enforcement" ? enforcementPercent : undefined,
         billedUnits,
+        mf: mfValue,
       },
-      note: `${
-        activeSundryType === "normal" ? "Base period" : "Defective meter"
-      } · ${sundryTypeLabel(
+      note: `${activeSundryType === "normal" ? "Base period" : "Defective meter"} · ${sundryTypeLabel(
         activeSundryType,
         enforcementPercent,
-      )} · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
+      )} · MF ${formatQuantity(mfValue)} · ${formatQuantity(
+        liveAssessment.perDayUnits,
+      )} ${unit}/day`,
     });
 
     setEstimate(nextEstimate);
@@ -825,6 +882,7 @@ export function DefectiveMeterCalculator({
         sundryType: activeSundryType,
         enforcementPercent: form.enforcementPercent,
         revisionUnits: form.revisionUnits,
+        mf: form.mf,
       },
       fppcaPercent,
     );
@@ -1472,6 +1530,41 @@ export function DefectiveMeterCalculator({
               </div>
 
               <div className="field">
+                <label className="field-label" htmlFor="defective-mf">
+                  Multiplying factor (MF)
+                </label>
+                <input
+                  id="defective-mf"
+                  className="control"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.mf}
+                  onChange={(event) => updateField("mf", event.target.value)}
+                  onBlur={() => {
+                    if (parseAmount(form.mf) <= 0) updateField("mf", "1");
+                  }}
+                  aria-invalid={errors.mf ? true : undefined}
+                  aria-describedby={errors.mf ? "defective-mf-error" : undefined}
+                />
+                {errors.mf ? (
+                  <p className="field-error" id="defective-mf-error">
+                    <CircleAlert
+                      size={12}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    {errors.mf}
+                  </p>
+                ) : (
+                  <p className="form-section-note">
+                    Multiplies the meter readings. Default is 1.
+                  </p>
+                )}
+              </div>
+
+              <div className="field">
                 <span className="field-label">
                   Calculated load ({FIXED_LOAD_FACTOR * 100}%)
                 </span>
@@ -1531,6 +1624,17 @@ export function DefectiveMeterCalculator({
       </form>
 
       <aside className="result-column" aria-label="Defective-meter estimate">
+        <div className="print-only print-case">
+          <span>CPDL sundry billing</span>
+          <strong>
+            Sundry type:{" "}
+            {sundryTypeLabel(
+              activeSundryType,
+              parseAmount(form.enforcementPercent),
+            )}
+          </strong>
+        </div>
+
         <section className="card estimate-card">
           <div className="estimate-total">
             <div className="estimate-total-top">
@@ -1763,6 +1867,19 @@ export function DefectiveMeterCalculator({
                 <strong>
                   {formatQuantity(estimate.units)} {estimate.unit}
                 </strong>
+              </div>
+              <div>
+                <span>Sundry type</span>
+                <strong>
+                  {sundryTypeLabel(
+                    activeSundryType,
+                    parseAmount(form.enforcementPercent),
+                  )}
+                </strong>
+              </div>
+              <div>
+                <span>Multiplying factor (MF)</span>
+                <strong>{formatQuantity(parseAmount(form.mf))}</strong>
               </div>
             </div>
           ) : null}

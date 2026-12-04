@@ -64,6 +64,7 @@ export interface HistoryDefective {
   sundryType?: SundryType;
   enforcementPercent?: number;
   billedUnits?: number;
+  mf?: number;
 }
 
 export type HistorySnapshot = Omit<HistoryEntry, "id" | "createdAt">;
@@ -155,7 +156,8 @@ function isDefective(value: unknown): value is HistoryDefective {
     (defective.enforcementPercent === undefined ||
       isNumber(defective.enforcementPercent)) &&
     (defective.billedUnits === undefined ||
-      isNumber(defective.billedUnits))
+      isNumber(defective.billedUnits)) &&
+    (defective.mf === undefined || isNumber(defective.mf))
   );
 }
 
