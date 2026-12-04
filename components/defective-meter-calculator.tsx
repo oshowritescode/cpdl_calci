@@ -56,6 +56,7 @@ import {
 import {
   CONSUMER_UPDATED_EVENT,
   readConsumer,
+  writeConsumer,
 } from "@/lib/consumer";
 import { BillBreakup } from "@/components/bill-breakup";
 
@@ -124,7 +125,7 @@ const INITIAL_FORM: FormState = {
 const INITIAL_STATUS: StatusState = {
   tone: "idle",
   message:
-    "Enter the defective period and the available meter readings, then calculate the assessed bill.",
+    "Enter the billing period and the available meter readings, then calculate the assessed bill.",
 };
 
 const DRAFT_KEY = "cpdl-defective-draft-v1";
@@ -135,6 +136,10 @@ function asString(value: unknown, fallback = ""): string {
 
 function asSundryType(value: unknown): SundryType {
   return value === "enforcement" || value === "revision" ? value : "normal";
+}
+
+function isTariffKey(value: string): value is TariffKey {
+  return Object.prototype.hasOwnProperty.call(TARIFFS, value);
 }
 
 function readDraft(): FormState | null {
@@ -296,10 +301,15 @@ function buildReport(
     })
     .filter((line): line is string => line !== null);
 
+  const isNormal = source.sundryType === "normal";
+  const periodLabel = isNormal ? "Billing" : "Defective";
+
   const lines = [
-    "CPDL — DEFECTIVE METER ASSESSMENT",
+    isNormal
+      ? "CPDL — BASE PERIOD BILLING"
+      : "CPDL — DEFECTIVE METER ASSESSMENT",
     "Rule: JERC Electricity Supply Code Regulations, 2018 — clause 7.12",
-    `Defective period: ${formatDate(source.from)} to ${formatDate(source.to)}`,
+    `${periodLabel} period: ${formatDate(source.from)} to ${formatDate(source.to)}`,
     "",
     "READING PERIODS",
     ...readingLines,
@@ -307,7 +317,7 @@ function buildReport(
     `Highest per-day consumption: ${formatQuantity(
       assessment.perDayUnits,
     )} ${estimate.unit}/day (${readingPeriodLabel(assessment.selectedIndex)})`,
-    `Defective days: ${assessment.defectiveDays}`,
+    `${periodLabel} days: ${assessment.defectiveDays}`,
     `Base assessed consumption: ${formatQuantity(
       assessment.assessedUnits,
     )} ${estimate.unit}`,
@@ -347,7 +357,7 @@ function buildReport(
     "",
     `APPROXIMATE TOTAL: ${formatCurrency(estimate.total)}`,
     "",
-    "JERC 7.12: the highest per-day consumption from the correctly metered periods is applied to every day of the defective period.",
+    `JERC 7.12: the highest per-day consumption from the correctly metered periods is applied to every day of the ${isNormal ? "billing" : "defective"} period.`,
     "Estimate only. Verify the applicable tariff order and SOP before official billing.",
   ];
 
@@ -413,31 +423,60 @@ export function DefectiveMeterCalculator({
   }, [form, restored]);
 
   useEffect(() => {
-    if (!hadDraft.current) {
-      const { load } = readConsumer();
+    const initialConsumer = readConsumer();
 
-      if (load.trim() !== "") {
-        const nextForm = { ...formRef.current, load };
-        formRef.current = nextForm;
-        setForm(nextForm);
-      }
+    if (!hadDraft.current && initialConsumer.load.trim() !== "") {
+      const nextForm = { ...formRef.current, load: initialConsumer.load };
+      formRef.current = nextForm;
+      setForm(nextForm);
     }
 
-    function syncConsumerLoad() {
-      const consumer = readConsumer();
-      if (consumer.load.trim() === "") return;
-      if (formRef.current.load === consumer.load) return;
+    if (
+      isTariffKey(initialConsumer.rateCategory) &&
+      formRef.current.category !== initialConsumer.rateCategory
+    ) {
+      const nextForm = {
+        ...formRef.current,
+        category: initialConsumer.rateCategory,
+        subtype: getDefaultSubtype(initialConsumer.rateCategory),
+      };
+      formRef.current = nextForm;
+      setForm(nextForm);
+    }
 
-      const nextForm = { ...formRef.current, load: consumer.load };
+    function syncConsumer() {
+      const consumer = readConsumer();
+      let nextForm = formRef.current;
+      let changed = false;
+
+      if (consumer.load.trim() !== "" && nextForm.load !== consumer.load) {
+        nextForm = { ...nextForm, load: consumer.load };
+        changed = true;
+      }
+
+      if (
+        isTariffKey(consumer.rateCategory) &&
+        nextForm.category !== consumer.rateCategory
+      ) {
+        nextForm = {
+          ...nextForm,
+          category: consumer.rateCategory,
+          subtype: getDefaultSubtype(consumer.rateCategory),
+        };
+        changed = true;
+      }
+
+      if (!changed) return;
+
       formRef.current = nextForm;
       setForm(nextForm);
       clearCalculatedState();
     }
 
-    window.addEventListener(CONSUMER_UPDATED_EVENT, syncConsumerLoad);
+    window.addEventListener(CONSUMER_UPDATED_EVENT, syncConsumer);
 
     return () => {
-      window.removeEventListener(CONSUMER_UPDATED_EVENT, syncConsumerLoad);
+      window.removeEventListener(CONSUMER_UPDATED_EVENT, syncConsumer);
     };
   }, []);
 
@@ -552,6 +591,12 @@ export function DefectiveMeterCalculator({
       category,
       subtype: getDefaultSubtype(category),
     });
+
+    const consumer = readConsumer();
+    if (consumer.rateCategory !== category) {
+      writeConsumer({ ...consumer, rateCategory: category });
+    }
+
     clearCalculatedState();
   }
 
@@ -649,7 +694,7 @@ export function DefectiveMeterCalculator({
       setStatus({
         tone: "error",
         message: nextErrors.dates
-          ? "Check the highlighted defective period and try again."
+          ? "Check the highlighted billing period and try again."
           : nextErrors.readings
             ? "Check the highlighted reading periods and try again."
             : "Check the highlighted fields and try again.",
@@ -738,7 +783,9 @@ export function DefectiveMeterCalculator({
           activeSundryType === "enforcement" ? enforcementPercent : undefined,
         billedUnits,
       },
-      note: `Defective meter · ${sundryTypeLabel(
+      note: `${
+        activeSundryType === "normal" ? "Base period" : "Defective meter"
+      } · ${sundryTypeLabel(
         activeSundryType,
         enforcementPercent,
       )} · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
@@ -829,17 +876,26 @@ export function DefectiveMeterCalculator({
           <div className="card-heading">
             <span className="card-index">01</span>
             <div>
-              <h2>Defective period &amp; per-day consumption</h2>
+              <h2>
+                {activeSundryType === "normal"
+                  ? "Billing period & base-period consumption"
+                  : "Defective period & per-day consumption"}
+              </h2>
             </div>
           </div>
         </div>
 
         <div className="card-body">
           <fieldset className="form-section">
-            <legend className="form-section-title">Defective period</legend>
+            <legend className="form-section-title">
+              {activeSundryType === "normal"
+                ? "Billing period"
+                : "Defective period"}
+            </legend>
             <p className="form-section-note">
-              Enter the period the meter was defective, stuck, stopped or burnt.
-              The whole period is billed at the highest per-day rate.
+              {activeSundryType === "normal"
+                ? "Enter the billing period and the meter readings for the correctly metered base periods. The highest per-day consumption is applied to the billing period."
+                : "Enter the period the meter was defective, stuck, stopped or burnt. The whole period is billed at the highest per-day rate."}
             </p>
 
             <div className="period-grid">
@@ -1105,13 +1161,21 @@ export function DefectiveMeterCalculator({
                         : ""
                     }. This is the highest of ${liveRows.filter(
                       (row) => row.state === "valid",
-                    ).length} complete period(s) and is applied to the defective period.`
+                    ).length} complete period(s) and is applied to the ${
+                      activeSundryType === "normal"
+                        ? "billing period"
+                        : "defective period"
+                    }.`
                   : "Enter both dates and both meter readings for at least one correctly metered period."}
               </p>
 
               <div className="assessment-summary-meta">
                 <div>
-                  <span>Defective days</span>
+                  <span>
+                    {activeSundryType === "normal"
+                      ? "Billing days"
+                      : "Defective days"}
+                  </span>
                   <strong>
                     {liveDays !== null && liveDays > 0
                       ? formatQuantity(liveDays)
@@ -1142,8 +1206,11 @@ export function DefectiveMeterCalculator({
             <legend className="form-section-title">Tariff</legend>
             <p className="form-section-note">
               The assessed units are billed with the tariff in force for each
-              part of the defective period, including electricity duty, MC and
-              fixed charges.
+              part of the{" "}
+              {activeSundryType === "normal"
+                ? "billing period"
+                : "defective period"}
+              , including electricity duty, MC and fixed charges.
             </p>
 
             <div className="field">
@@ -1491,7 +1558,7 @@ export function DefectiveMeterCalculator({
                   } at ${formatQuantity(
                     estimate.assessment.perDayUnits,
                   )} ${estimate.unit}/day over ${estimate.assessment.defectiveDays} days.`
-                : "Enter the defective period and meter readings to generate the assessed bill."}
+                : "Enter the billing period and meter readings to generate the assessed bill."}
             </p>
 
             <div className="estimate-meta">
@@ -1543,7 +1610,7 @@ export function DefectiveMeterCalculator({
                   ? `${readingPeriodLabel(assessment.selectedIndex)} · ${formatQuantity(
                       assessment.defectiveDays,
                     )} days at the highest per-day rate.`
-                  : "The highest per-day consumption from the reading periods is applied to the defective period."}
+                  : "The highest per-day consumption from the reading periods is applied to the billing period."}
               </p>
             </div>
 
@@ -1675,7 +1742,11 @@ export function DefectiveMeterCalculator({
                 </strong>
               </div>
               <div>
-                <span>Defective period</span>
+                <span>
+                  {activeSundryType === "normal"
+                    ? "Billing period"
+                    : "Defective period"}
+                </span>
                 <strong>
                   {formatDate(form.from)} – {formatDate(form.to)}
                 </strong>
@@ -1707,8 +1778,11 @@ export function DefectiveMeterCalculator({
             <div>
               <h2>Per-day assessment</h2>
               <p className="card-sub">
-                How the highest per-day consumption was applied to the
-                defective period.
+                How the highest per-day consumption was applied to the{" "}
+                {activeSundryType === "normal"
+                  ? "billing period"
+                  : "defective period"}
+                .
               </p>
             </div>
           </div>
@@ -1818,15 +1892,22 @@ export function DefectiveMeterCalculator({
             </div>
 
             <p className="assessment-footnote">
-              The highest per-day consumption is multiplied by every day of the
-              defective period.
+              The highest per-day consumption is multiplied by every day of the{" "}
+              {activeSundryType === "normal"
+                ? "billing period"
+                : "defective period"}
+              .
             </p>
           </div>
         ) : (
           <div className="card-body">
             <p className="assessment-placeholder">
               Complete the calculation to see the per-day consumption of each
-              reading period and which one was applied to the defective period.
+              reading period and which one was applied to the{" "}
+              {activeSundryType === "normal"
+                ? "billing period"
+                : "defective period"}
+              .
             </p>
           </div>
         )}

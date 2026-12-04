@@ -247,10 +247,12 @@ export default function GuidePage() {
             </p>
 
             <p>
-              Use the <strong>Sundry type</strong> selector when the case needs
-              more than the normal assessment. <strong>Normal</strong> bills the
-              assessed units. <strong>Enforcement</strong> adds an editable
-              percentage, so 40% bills 140% of the assessed units.{" "}
+              Choose the rate category in the consumer credentials card; it is
+              copied into the calculator below. Use the{" "}
+              <strong>Sundry type</strong> selector to decide how the
+              base-period assessment is billed. <strong>Normal</strong> bills the
+              assessed units directly. <strong>Enforcement</strong> adds an
+              editable percentage, so 40% bills 140% of the assessed units.{" "}
               <strong>Revision</strong> lets you enter the final units manually,
               and those units are billed instead of the assessment.
             </p>
@@ -467,14 +469,14 @@ export default function GuidePage() {
                   subtotal and grand net amount.
                 </li>
                 <li>
-                  A defective period assessment section with the base-period
-                  readings, the selected per-day consumption and the assessed
-                  units, whenever the latest calculation was made on the
-                  defective meter page.
+                  A base-period assessment section with the readings, the
+                  selected per-day consumption and the assessed units for every
+                  sundry type.
                 </li>
                 <li>
                   The tariff-period calculation behind the estimate and the
-                  entry-wise already-charged table.
+                  entry-wise already-charged table. The to-be-charged part starts
+                  on a fresh page, followed by the assessment.
                 </li>
                 <li>
                   A print layout that opens the browser print dialog; choose

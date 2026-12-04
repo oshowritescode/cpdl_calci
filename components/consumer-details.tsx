@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IdCard, Info } from "lucide-react";
+import { IdCard } from "lucide-react";
 import {
+  CONSUMER_UPDATED_EVENT,
   DIVISIONS,
   EMPTY_CONSUMER,
   PREMISES_TYPES,
@@ -11,6 +12,7 @@ import {
   writeConsumer,
   type ConsumerDetails,
 } from "@/lib/consumer";
+import { TARIFF_GROUPS } from "@/lib/tariff";
 import { readHistory, HISTORY_UPDATED_EVENT } from "@/lib/history";
 import { readLedger, LEDGER_UPDATED_EVENT } from "@/lib/ledger";
 import { buildNetSummary } from "@/lib/net";
@@ -38,15 +40,21 @@ export function ConsumerDetailsCard() {
       setCredit({ units: net.net.units, amount: net.netTotal });
     }
 
+    function refreshConsumer() {
+      setDetails(readConsumer());
+    }
+
     refreshCredit();
     window.addEventListener("storage", refreshCredit);
     window.addEventListener(HISTORY_UPDATED_EVENT, refreshCredit);
     window.addEventListener(LEDGER_UPDATED_EVENT, refreshCredit);
+    window.addEventListener(CONSUMER_UPDATED_EVENT, refreshConsumer);
 
     return () => {
       window.removeEventListener("storage", refreshCredit);
       window.removeEventListener(HISTORY_UPDATED_EVENT, refreshCredit);
       window.removeEventListener(LEDGER_UPDATED_EVENT, refreshCredit);
+      window.removeEventListener(CONSUMER_UPDATED_EVENT, refreshConsumer);
     };
   }, []);
 
@@ -167,14 +175,23 @@ export function ConsumerDetailsCard() {
           <label className="field-label" htmlFor="consumer-rate-category">
             Rate category
           </label>
-          <input
+          <select
             id="consumer-rate-category"
             className="control"
-            type="text"
             value={details.rateCategory}
             onChange={(event) => update("rateCategory", event.target.value)}
-            placeholder="Enter rate category"
-          />
+          >
+            <option value="">Select rate category</option>
+            {TARIFF_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.keys.map((key) => (
+                  <option key={key} value={key}>
+                    {key}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
 
         <div className="field">

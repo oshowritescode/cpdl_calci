@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { TariffCalculator } from "@/components/tariff-calculator";
 import { DefectiveMeterCalculator } from "@/components/defective-meter-calculator";
 import type { SundryType } from "@/lib/history";
 
 const TYPE_NOTES: Record<SundryType, string> = {
   normal:
-    "Normal billing uses the billing period and total consumption you enter. Use this for a straightforward sundry estimate.",
+    "Normal bills the base-period assessment directly, with no enforcement uplift or manual revision.",
   enforcement:
     "Enforcement bills the defective-period assessment plus the percentage you enter, with the base-period readings shown in full.",
   revision:
@@ -64,14 +63,10 @@ export function SundryWorkspace({
         </div>
       </section>
 
-      {sundryType === "normal" ? (
-        <TariffCalculator />
-      ) : (
-        <DefectiveMeterCalculator
-          key={sundryType}
-          sundryType={sundryType}
-        />
-      )}
+      <DefectiveMeterCalculator
+        key={sundryType}
+        sundryType={sundryType}
+      />
     </>
   );
 }

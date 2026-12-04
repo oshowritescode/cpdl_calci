@@ -5194,6 +5194,11 @@ input[type="number"]::-webkit-inner-spin-button {
     break-inside: avoid;
   }
 
+  .net-to-be-section {
+    break-before: page;
+    break-inside: avoid;
+  }
+
   .net-hero {
     padding: 12px 14px;
     background: var(--panel) !important;

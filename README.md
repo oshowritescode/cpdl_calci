@@ -4,11 +4,10 @@ A Next.js conversion of the CPDL sundry billing worksheet. The portal has five
 working areas:
 
 - **To be charged** — consumer credentials plus a sundry calculator with three
-  types. **Normal** estimates charges from entered consumption and prorated
-  billing days. **Enforcement** and **Revision** assess a defective meter from
-  base-period readings under JERC clause 7.12, then bill the enforced percentage
-  or manually revised units. Every type shows the full tariff-period and slab
-  breakup.
+  types. **Normal** bills the base-period assessment directly. **Enforcement**
+  and **Revision** assess a defective meter from base-period readings under JERC
+  clause 7.12, then bill the enforced percentage or manually revised units.
+  Every type shows the full tariff-period and slab breakup.
 - **Already charged** — a live charge entry sheet with units, row-level totals
   and a consolidated summary, saved in this browser.
 - **Net summary** — compares the latest estimate with the already-charged sheet

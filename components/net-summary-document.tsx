@@ -92,6 +92,7 @@ export function NetSummaryDocument({
   const selectedDefectiveRow =
     latest?.defective?.rows.find((row) => row.selected) ?? null;
   const sundryType = latest?.defective?.sundryType ?? "normal";
+  const isNormalBasePeriod = sundryType === "normal";
   const baseDefectiveUnits = latest?.defective?.assessedUnits ?? 0;
   const billedDefectiveUnits =
     latest?.defective?.billedUnits ?? baseDefectiveUnits;
@@ -232,7 +233,9 @@ export function NetSummaryDocument({
           </div>
         </section>
 
-        <section className="net-section">
+        <section
+          className={`net-section${latest ? " net-to-be-section" : ""}`}
+        >
           <h3>1. To be charged — tariff calculation</h3>
           {latest ? (
             <>
@@ -294,16 +297,24 @@ export function NetSummaryDocument({
 
         {latest?.defective ? (
           <section className="net-section net-defective-section">
-            <h3>2. Defective period assessment</h3>
+            <h3>
+              {isNormalBasePeriod
+                ? "2. Base period assessment"
+                : "2. Defective period assessment"}
+            </h3>
             <dl className="net-params">
               <div>
-                <dt>Defective period</dt>
+                <dt>
+                  {isNormalBasePeriod ? "Billing period" : "Defective period"}
+                </dt>
                 <dd>
                   {formatFullDate(latest.from)} – {formatFullDate(latest.to)}
                 </dd>
               </div>
               <div>
-                <dt>Defective days</dt>
+                <dt>
+                  {isNormalBasePeriod ? "Billing days" : "Defective days"}
+                </dt>
                 <dd>{formatQuantity(latest.defective.defectiveDays)}</dd>
               </div>
               <div>
@@ -433,7 +444,8 @@ export function NetSummaryDocument({
 
             <p className="net-empty">
               The highest per-day consumption from the correctly metered
-              periods is applied to every day of the defective period.
+              periods is applied to every day of the{" "}
+              {isNormalBasePeriod ? "billing period" : "defective period"}.
             </p>
           </section>
         ) : null}
