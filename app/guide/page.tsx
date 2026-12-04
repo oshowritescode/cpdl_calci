@@ -259,9 +259,10 @@ export default function GuidePage() {
 
             <p>
               The <strong>Multiplying factor (MF)</strong> is available in the
-              consumer credentials card and in the calculator. It defaults to 1
-              and must be greater than zero. Meter readings and revised units are
-              multiplied by MF before billing.
+              consumer credentials card and in the calculator. Leave it blank to
+              bill without a factor; if entered, it must be greater than zero.
+              Meter readings and revised units are multiplied by MF before
+              billing.
             </p>
 
             <h3>Tariff periods and electricity duty</h3>

@@ -97,6 +97,8 @@ export function NetSummaryDocument({
   const billedDefectiveUnits =
     latest?.defective?.billedUnits ?? baseDefectiveUnits;
   const defectiveMf = latest?.defective?.mf ?? 1;
+  const hasDefectiveMf =
+    latest?.defective?.mf !== undefined && defectiveMf !== 1;
   const revisionBaseUnits =
     defectiveMf > 0 ? billedDefectiveUnits / defectiveMf : billedDefectiveUnits;
 
@@ -338,10 +340,12 @@ export function NetSummaryDocument({
                   /day
                 </dd>
               </div>
-              <div>
-                <dt>Multiplying factor (MF)</dt>
-                <dd>{formatQuantity(latest.defective.mf ?? 1)}</dd>
-              </div>
+              {hasDefectiveMf ? (
+                <div>
+                  <dt>Multiplying factor (MF)</dt>
+                  <dd>{formatQuantity(defectiveMf)}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Base assessed units</dt>
                 <dd>
@@ -427,7 +431,7 @@ export function NetSummaryDocument({
                   {formatQuantity(baseDefectiveUnits)} {latest.unit}
                 </strong>
               </p>
-              {defectiveMf !== 1 ? (
+              {hasDefectiveMf ? (
                 <p>
                   Meter readings × MF {formatQuantity(defectiveMf)} = units
                   shown in the base-period table.
@@ -446,13 +450,22 @@ export function NetSummaryDocument({
                 </p>
               ) : null}
               {sundryType === "revision" ? (
-                <p>
-                  Revision units {formatQuantity(revisionBaseUnits)}{" "}
-                  {latest.unit} × MF {formatQuantity(defectiveMf)} ={" "}
-                  <strong>
-                    {formatQuantity(billedDefectiveUnits)} {latest.unit}
-                  </strong>
-                </p>
+                hasDefectiveMf ? (
+                  <p>
+                    Revision units {formatQuantity(revisionBaseUnits)}{" "}
+                    {latest.unit} × MF {formatQuantity(defectiveMf)} ={" "}
+                    <strong>
+                      {formatQuantity(billedDefectiveUnits)} {latest.unit}
+                    </strong>
+                  </p>
+                ) : (
+                  <p>
+                    Revision units entered manually ={" "}
+                    <strong>
+                      {formatQuantity(billedDefectiveUnits)} {latest.unit}
+                    </strong>
+                  </p>
+                )
               ) : null}
             </div>
 

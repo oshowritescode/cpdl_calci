@@ -120,7 +120,7 @@ const INITIAL_FORM: FormState = {
   subtype: getDefaultSubtype("LTDS-II"),
   load: "5",
   fppcaPercent: "0",
-  mf: "1",
+  mf: "",
   sundryType: "normal",
   enforcementPercent: "40",
   revisionUnits: "",
@@ -188,7 +188,7 @@ function readDraft(): FormState | null {
       ) as TariffSubtype,
       load: asString(data.load, INITIAL_FORM.load),
       fppcaPercent: asString(data.fppcaPercent, INITIAL_FORM.fppcaPercent),
-      mf: asString(data.mf, INITIAL_FORM.mf),
+      mf: asString(data.mf) === "1" ? "" : asString(data.mf),
       sundryType: asSundryType(data.sundryType),
       enforcementPercent: asString(
         data.enforcementPercent,
@@ -281,7 +281,9 @@ function buildReport(
     config.fixedBasis === "connection" ? "connection" : config.fixedBasis;
   const assessment = estimate.assessment;
   const enforcementPercent = parseAmount(source.enforcementPercent);
-  const mf = parseAmount(source.mf);
+  const mf = source.mf.trim() === "" ? 1 : parseAmount(source.mf);
+  const hasMf = source.mf.trim() !== "" && mf !== 1;
+  const mfNote = hasMf ? ` × MF ${formatQuantity(mf)}` : "";
 
   const readingLines = assessment.rows
     .map((row, index) => {
@@ -303,7 +305,7 @@ function buildReport(
         input ? Number(input.fromReading) : 0,
       )} - ${formatQuantity(
         input ? Number(input.toReading) : 0,
-      )} × MF ${formatQuantity(mf)} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
+      )}${mfNote} = ${formatQuantity(row.units ?? 0)} ${estimate.unit} / ${formatQuantity(
         row.days ?? 0,
       )} days = ${formatQuantity(row.perDay ?? 0)} ${estimate.unit}/day${selected}`;
     })
@@ -325,7 +327,7 @@ function buildReport(
     `Highest per-day consumption: ${formatQuantity(
       assessment.perDayUnits,
     )} ${estimate.unit}/day (${readingPeriodLabel(assessment.selectedIndex)})`,
-    `Multiplying factor (MF): ${formatQuantity(mf)}`,
+    ...(hasMf ? [`Multiplying factor (MF): ${formatQuantity(mf)}`] : []),
     `${periodLabel} days: ${assessment.defectiveDays}`,
     `Base assessed consumption: ${formatQuantity(
       assessment.assessedUnits,
@@ -488,7 +490,10 @@ export function DefectiveMeterCalculator({
       }
 
       const consumerMf = parseAmount(consumer.mf);
-      if (
+      if (consumer.mf.trim() === "" && nextForm.mf !== "") {
+        nextForm = { ...nextForm, mf: "" };
+        changed = true;
+      } else if (
         consumer.mf.trim() !== "" &&
         Number.isFinite(consumerMf) &&
         consumerMf > 0 &&
@@ -669,7 +674,7 @@ export function DefectiveMeterCalculator({
     const days = billingDays(form.from, form.to);
     const load = parseAmount(form.load);
     const fppcaPercent = parseAmount(form.fppcaPercent);
-    const mfValue = parseAmount(form.mf);
+    const mfValue = form.mf.trim() === "" ? 1 : parseAmount(form.mf);
 
     if (!form.from || !form.to) {
       nextErrors.dates = "Select both the from and to dates.";
@@ -697,9 +702,8 @@ export function DefectiveMeterCalculator({
     }
 
     if (
-      form.mf.trim() === "" ||
-      !Number.isFinite(mfValue) ||
-      mfValue <= 0
+      form.mf.trim() !== "" &&
+      (!Number.isFinite(mfValue) || mfValue <= 0)
     ) {
       nextErrors.mf = "Enter a multiplying factor greater than zero.";
     }
@@ -838,14 +842,14 @@ export function DefectiveMeterCalculator({
         enforcementPercent:
           activeSundryType === "enforcement" ? enforcementPercent : undefined,
         billedUnits,
-        mf: mfValue,
+        mf: form.mf.trim() === "" ? undefined : mfValue,
       },
       note: `${activeSundryType === "normal" ? "Base period" : "Defective meter"} · ${sundryTypeLabel(
         activeSundryType,
         enforcementPercent,
-      )} · MF ${formatQuantity(mfValue)} · ${formatQuantity(
-        liveAssessment.perDayUnits,
-      )} ${unit}/day`,
+      )}${
+        form.mf.trim() === "" ? "" : ` · MF ${formatQuantity(mfValue)}`
+      } · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
     });
 
     setEstimate(nextEstimate);
@@ -1542,8 +1546,14 @@ export function DefectiveMeterCalculator({
                   inputMode="decimal"
                   value={form.mf}
                   onChange={(event) => updateField("mf", event.target.value)}
+                  placeholder="Optional"
                   onBlur={() => {
-                    if (parseAmount(form.mf) <= 0) updateField("mf", "1");
+                    if (
+                      form.mf.trim() !== "" &&
+                      parseAmount(form.mf) <= 0
+                    ) {
+                      updateField("mf", "");
+                    }
                   }}
                   aria-invalid={errors.mf ? true : undefined}
                   aria-describedby={errors.mf ? "defective-mf-error" : undefined}
@@ -1877,10 +1887,12 @@ export function DefectiveMeterCalculator({
                   )}
                 </strong>
               </div>
-              <div>
-                <span>Multiplying factor (MF)</span>
-                <strong>{formatQuantity(parseAmount(form.mf))}</strong>
-              </div>
+              {form.mf.trim() !== "" ? (
+                <div>
+                  <span>Multiplying factor (MF)</span>
+                  <strong>{formatQuantity(parseAmount(form.mf))}</strong>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </section>

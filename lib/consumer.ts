@@ -22,7 +22,7 @@ export const EMPTY_CONSUMER: ConsumerDetails = {
   caNumber: "",
   address: "",
   load: "",
-  mf: "1",
+  mf: "",
   division: "",
   subDivision: "",
   currentBalance: "",
@@ -65,7 +65,10 @@ export function readConsumer(): ConsumerDetails {
       caNumber: typeof parsed.caNumber === "string" ? parsed.caNumber : "",
       address: typeof parsed.address === "string" ? parsed.address : "",
       load: typeof parsed.load === "string" ? parsed.load : "",
-      mf: typeof parsed.mf === "string" && parsed.mf.trim() !== "" ? parsed.mf : "1",
+      mf:
+        typeof parsed.mf === "string" && parsed.mf.trim() !== "1"
+          ? parsed.mf
+          : "",
       division: normalizeDivision(
         typeof parsed.division === "string" ? parsed.division : "",
       ),

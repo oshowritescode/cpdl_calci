@@ -225,8 +225,11 @@ export function ConsumerDetailsCard() {
             value={details.mf}
             onChange={(event) => update("mf", event.target.value)}
             onBlur={(event) => {
-              if (Number(event.target.value) <= 0) update("mf", "1");
+              if (event.target.value.trim() !== "" && Number(event.target.value) <= 0) {
+                update("mf", "");
+              }
             }}
+            placeholder="Optional"
           />
         </div>
 
