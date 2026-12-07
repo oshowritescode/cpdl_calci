@@ -108,6 +108,14 @@ interface StatusState {
   message: string;
 }
 
+interface StoredResult {
+  estimate: Estimate;
+  report: string;
+  status: StatusState;
+  historyStatus: SaveCalculationStatus | null;
+  sundryType: SundryType;
+}
+
 function emptyRow(id: string): ReadingRow {
   return { id, from: "", to: "", fromReading: "", toReading: "" };
 }
@@ -133,6 +141,7 @@ const INITIAL_STATUS: StatusState = {
 };
 
 const DRAFT_KEY = "cpdl-defective-draft-v1";
+const RESULT_KEY = "cpdl-defective-result-v1";
 
 function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
@@ -198,6 +207,67 @@ function readDraft(): FormState | null {
     };
   } catch {
     return null;
+  }
+}
+
+function isStoredResult(value: unknown): value is StoredResult {
+  if (!value || typeof value !== "object") return false;
+
+  const data = value as Record<string, unknown>;
+  const estimate = data.estimate as Record<string, unknown> | undefined;
+  const assessment = estimate?.assessment as
+    | Record<string, unknown>
+    | undefined;
+  const status = data.status as Record<string, unknown> | undefined;
+
+  return (
+    !!estimate &&
+    typeof estimate === "object" &&
+    typeof estimate.category === "string" &&
+    typeof estimate.total === "number" &&
+    typeof estimate.units === "number" &&
+    (estimate.unit === "kWh" || estimate.unit === "kVAh") &&
+    Array.isArray(estimate.rows) &&
+    Array.isArray(estimate.segments) &&
+    !!assessment &&
+    typeof assessment === "object" &&
+    typeof assessment.assessedUnits === "number" &&
+    Array.isArray(assessment.rows) &&
+    !!status &&
+    typeof status === "object" &&
+    typeof status.message === "string" &&
+    (data.sundryType === "normal" ||
+      data.sundryType === "enforcement" ||
+      data.sundryType === "revision") &&
+    typeof data.report === "string"
+  );
+}
+
+function readStoredResult(): StoredResult | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(RESULT_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    return isStoredResult(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredResult(result: StoredResult | null): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (result) {
+      window.localStorage.setItem(RESULT_KEY, JSON.stringify(result));
+    } else {
+      window.localStorage.removeItem(RESULT_KEY);
+    }
+  } catch {
+    // Result persistence is best effort.
   }
 }
 
@@ -424,6 +494,19 @@ export function DefectiveMeterCalculator({
   }, []);
 
   useEffect(() => {
+    const stored = readStoredResult();
+    if (!stored) return;
+
+    const currentType = controlledSundryType ?? formRef.current.sundryType;
+    if (stored.sundryType !== currentType) return;
+
+    setEstimate(stored.estimate);
+    setStatus(stored.status);
+    setHistoryStatus(stored.historyStatus);
+    reportRef.current = stored.report;
+  }, []);
+
+  useEffect(() => {
     if (!restored) return;
 
     try {
@@ -453,6 +536,7 @@ export function DefectiveMeterCalculator({
       };
       formRef.current = nextForm;
       setForm(nextForm);
+      clearCalculatedState();
     }
 
     const initialMf = parseAmount(initialConsumer.mf);
@@ -465,6 +549,7 @@ export function DefectiveMeterCalculator({
       const nextForm = { ...formRef.current, mf: initialConsumer.mf };
       formRef.current = nextForm;
       setForm(nextForm);
+      clearCalculatedState();
     }
 
     function syncConsumer() {
@@ -591,6 +676,7 @@ export function DefectiveMeterCalculator({
     setHistoryStatus(null);
     reportRef.current = "";
     clearCopyTimer();
+    writeStoredResult(null);
   }
 
   function updateField(field: ScalarField, value: string) {
@@ -852,11 +938,7 @@ export function DefectiveMeterCalculator({
       } · ${formatQuantity(liveAssessment.perDayUnits)} ${unit}/day`,
     });
 
-    setEstimate(nextEstimate);
-    setErrors({});
-    setCopyState("idle");
-    setHistoryStatus(saveStatus);
-    setStatus({
+    const nextStatus: StatusState = {
       tone: "success",
       message:
         saveStatus === "unavailable"
@@ -876,7 +958,13 @@ export function DefectiveMeterCalculator({
               )} ${unit} at ${formatQuantity(
                 liveAssessment.perDayUnits,
               )} ${unit}/day and saved to history.`,
-    });
+    };
+
+    setEstimate(nextEstimate);
+    setErrors({});
+    setCopyState("idle");
+    setHistoryStatus(saveStatus);
+    setStatus(nextStatus);
     reportRef.current = buildReport(
       nextEstimate,
       {
@@ -890,6 +978,13 @@ export function DefectiveMeterCalculator({
       },
       fppcaPercent,
     );
+    writeStoredResult({
+      estimate: nextEstimate,
+      report: reportRef.current,
+      status: nextStatus,
+      historyStatus: saveStatus,
+      sundryType: activeSundryType,
+    });
   }
 
   async function handleCopy() {
