@@ -1,9 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { DefectiveMeterCalculator } from "@/components/defective-meter-calculator";
 import type { SundryType } from "@/lib/history";
+
+const SUNDRY_TYPE_KEY = "cpdl-sundry-type-v1";
+
+function readStoredSundryType(): SundryType | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const value = window.localStorage.getItem(SUNDRY_TYPE_KEY);
+    return value === "normal" || value === "enforcement" || value === "revision"
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSundryType(type: SundryType): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(SUNDRY_TYPE_KEY, type);
+  } catch {
+    // Sundry type persistence is best effort.
+  }
+}
 
 const TYPE_NOTES: Record<SundryType, string> = {
   normal:
@@ -22,6 +47,18 @@ export function SundryWorkspace({
   defaultSundryType = "normal",
 }: SundryWorkspaceProps) {
   const [sundryType, setSundryType] = useState<SundryType>(defaultSundryType);
+
+  useEffect(() => {
+    const stored = readStoredSundryType();
+    if (stored && stored !== sundryType) setSundryType(stored);
+    // Restore only on mount; later changes are handled by the selector.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleSundryTypeChange(next: SundryType) {
+    setSundryType(next);
+    writeStoredSundryType(next);
+  }
 
   return (
     <>
@@ -49,7 +86,7 @@ export function SundryWorkspace({
                 className="control"
                 value={sundryType}
                 onChange={(event) =>
-                  setSundryType(event.target.value as SundryType)
+                  handleSundryTypeChange(event.target.value as SundryType)
                 }
               >
                 <option value="normal">Normal</option>
