@@ -56,6 +56,7 @@ export const FIXED_LOAD_FACTOR = 0.85;
 export const ED_RATE_BEFORE_APR_2026 = 0.09;
 export const ED_RATE_FROM_APR_2026 = 0.09;
 export const ED_RATE_LTDS_II = 0.09;
+export const ED_RATE_HTS_I = 0.09;
 export const ED_RATE_AGRICULTURAL = 0;
 export const ED_RATE_DEFAULT = 0.11;
 export const TARIFF_CUTOFFS = ["2025-11-01", "2026-04-01"] as const;
@@ -240,6 +241,7 @@ export function getTariffPeriod(id: TariffPeriodId): TariffPeriod {
 
 export function edRateFor(category: TariffKey): number {
   if (category === "LTDS-II") return ED_RATE_LTDS_II;
+  if (category === "HTS-I") return ED_RATE_HTS_I;
   if (TARIFFS[category]?.group === "Agricultural") return ED_RATE_AGRICULTURAL;
   return ED_RATE_DEFAULT;
 }
