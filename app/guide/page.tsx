@@ -251,8 +251,9 @@ export default function GuidePage() {
               copied into the calculator below. Use the{" "}
               <strong>Sundry type</strong> selector to decide how the
               base-period assessment is billed. <strong>Normal</strong> bills the
-              assessed units directly. <strong>Enforcement</strong> adds an
-              editable percentage, so 40% bills 140% of the assessed units.{" "}
+              assessed units directly. <strong>Enforcement</strong> treats the
+              meter as slow by the percentage you enter, so 40% slow bills
+              assessed units ÷ (100 − 40) × 100.{" "}
               <strong>Revision</strong> lets you enter the final units manually,
               and those units are billed instead of the assessment.
             </p>

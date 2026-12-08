@@ -288,7 +288,7 @@ function parseAmount(value: string): number {
 
 function sundryTypeLabel(type: SundryType, percent: number): string {
   if (type === "enforcement") {
-    return `Enforcement (+${formatQuantity(percent)}%)`;
+    return `Enforcement (meter slow by ${formatQuantity(percent)}%)`;
   }
 
   if (type === "revision") return "Revision (manual units)";
@@ -311,12 +311,13 @@ function billedUnitsFor(
     if (
       enforcementPercent.trim() === "" ||
       !Number.isFinite(percent) ||
-      percent < 0
+      percent < 0 ||
+      percent >= 100
     ) {
       return null;
     }
 
-    return baseUnits * (1 + percent / 100);
+    return (baseUnits * 100) / (100 - percent);
   }
 
   if (type === "revision") {
@@ -402,6 +403,15 @@ function buildReport(
     `Base assessed consumption: ${formatQuantity(
       assessment.assessedUnits,
     )} ${estimate.unit}`,
+    ...(source.sundryType === "enforcement"
+      ? [
+          `Enforcement: ${formatQuantity(
+            assessment.assessedUnits,
+          )} ${estimate.unit} ÷ (100 − ${formatQuantity(
+            enforcementPercent,
+          )}) × 100 = ${formatQuantity(estimate.units)} ${estimate.unit}`,
+        ]
+      : []),
     `Sundry type: ${sundryTypeLabel(
       source.sundryType,
       enforcementPercent,
@@ -801,10 +811,11 @@ export function DefectiveMeterCalculator({
       activeSundryType === "enforcement" &&
       (form.enforcementPercent.trim() === "" ||
         !Number.isFinite(enforcementPercent) ||
-        enforcementPercent < 0)
+        enforcementPercent < 0 ||
+        enforcementPercent >= 100)
     ) {
       nextErrors.enforcementPercent =
-        "Enter the enforcement percentage as zero or more.";
+        "Enter the meter-slow percentage from 0 to less than 100.";
     }
 
     if (
@@ -1500,7 +1511,8 @@ export function DefectiveMeterCalculator({
                     </p>
                   ) : (
                     <p className="form-section-note">
-                      Bills 100% plus this percentage of the assessed units.
+                      Meter slow by this percentage. Units are billed as
+                      assessed units ÷ (100 − percentage) × 100.
                     </p>
                   )}
                 </div>

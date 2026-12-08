@@ -36,7 +36,7 @@ function sundryTypeLabel(
   percent: number | undefined,
 ): string {
   if (type === "enforcement") {
-    return `Enforcement (+${formatQuantity(percent ?? 0)}%)`;
+    return `Enforcement (meter slow by ${formatQuantity(percent ?? 0)}%)`;
   }
 
   if (type === "revision") return "Revision (manual units)";
@@ -530,11 +530,10 @@ export function NetSummaryDocument({
               ) : null}
               {sundryType === "enforcement" ? (
                 <p>
-                  {formatQuantity(baseDefectiveUnits)} {latest.unit} ×{" "}
+                  {formatQuantity(baseDefectiveUnits)} {latest.unit} ÷ (100 −{" "}
                   {formatQuantity(
-                    100 + (latest.defective.enforcementPercent ?? 0),
-                  )}
-                  % ={" "}
+                    latest.defective.enforcementPercent ?? 0,
+                  )}) × 100 ={" "}
                   <strong>
                     {formatQuantity(billedDefectiveUnits)} {latest.unit}
                   </strong>
