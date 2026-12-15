@@ -243,7 +243,9 @@ export default function GuidePage() {
               <strong>
                 (to reading − from reading) ÷ number of days
               </strong>, and the highest per-day value is applied to every day of
-              the defective period, however long it is.
+              the defective period, however long it is. Meter units and the
+              final assessed or billed units are rounded to the nearest whole
+              unit, and the bill is calculated on those rounded units.
             </p>
 
             <p>

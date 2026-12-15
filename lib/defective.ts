@@ -122,7 +122,7 @@ export function computeReadingRow(
     );
   }
 
-  const units = (toReading - fromReading) * multiplyingFactor;
+  const units = Math.round((toReading - fromReading) * multiplyingFactor);
 
   return rowResult(row.id, "valid", null, {
     days,
@@ -162,7 +162,7 @@ export function assessDefectiveConsumption(
   const selectedIndex = results.findIndex(
     (result) => result.rowId === selected.rowId,
   );
-  const assessedUnits = Math.round(selected.perDay * defectiveDays * 100) / 100;
+  const assessedUnits = Math.round(selected.perDay * defectiveDays);
 
   return {
     rows: results,

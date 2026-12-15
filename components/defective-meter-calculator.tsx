@@ -318,7 +318,7 @@ function billedUnitsFor(
       return null;
     }
 
-    return (baseUnits * 100) / (100 - percent);
+    return Math.round((baseUnits * 100) / (100 - percent));
   }
 
   if (type === "revision") {
@@ -327,7 +327,7 @@ function billedUnitsFor(
     const units = parseAmount(revisionUnits);
     if (!Number.isFinite(units) || units < 0) return null;
 
-    return units * multiplyingFactor;
+    return Math.round(units * multiplyingFactor);
   }
 
   return baseUnits;
