@@ -55,6 +55,7 @@ import {
 } from "@/lib/history";
 import {
   CONSUMER_UPDATED_EVENT,
+  EMPTY_CONSUMER,
   readConsumer,
   writeConsumer,
 } from "@/lib/consumer";
@@ -457,8 +458,10 @@ function buildReport(
 
 export function DefectiveMeterCalculator({
   sundryType: controlledSundryType,
+  onResetCase,
 }: {
   sundryType?: SundryType;
+  onResetCase?: () => void;
 } = {}) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -760,7 +763,16 @@ export function DefectiveMeterCalculator({
   function handleReset() {
     nextRowId.current = 3;
     setForm(INITIAL_FORM);
+    writeConsumer(EMPTY_CONSUMER);
     clearCalculatedState();
+
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // Draft cleanup is best effort.
+    }
+
+    onResetCase?.();
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -1728,10 +1740,10 @@ export function DefectiveMeterCalculator({
             className="btn btn-ghost"
             type="button"
             onClick={handleReset}
-            title="Clear all values and start a new case"
+            title="Clear credentials, readings and result for a new case"
           >
             <RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
-            New case
+            Reset page
           </button>
           <button className="btn btn-primary" type="submit">
             <Calculator size={15} strokeWidth={1.8} aria-hidden="true" />

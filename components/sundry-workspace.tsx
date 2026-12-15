@@ -60,6 +60,11 @@ export function SundryWorkspace({
     writeStoredSundryType(next);
   }
 
+  function handleResetCase() {
+    setSundryType(defaultSundryType);
+    writeStoredSundryType(defaultSundryType);
+  }
+
   return (
     <>
       <section className="card sundry-mode-card">
@@ -103,6 +108,7 @@ export function SundryWorkspace({
       <DefectiveMeterCalculator
         key={sundryType}
         sundryType={sundryType}
+        onResetCase={handleResetCase}
       />
     </>
   );
