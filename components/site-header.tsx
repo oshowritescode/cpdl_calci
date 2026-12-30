@@ -11,7 +11,7 @@ import {
   Table2,
   X,
 } from "lucide-react";
-import { BrandBolt } from "@/components/brand-bolt";
+import { CpdlEmblem } from "@/components/cpdl-emblem";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
@@ -65,7 +65,7 @@ export function SiteHeader() {
           aria-label="CPDL Sundry Billing Portal — home"
         >
           <span className="brand-mark">
-            <BrandBolt className="brand-bolt" />
+            <CpdlEmblem className="brand-emblem" />
           </span>
           <span className="brand-text">
             <span className="brand-name">CPDL</span>
