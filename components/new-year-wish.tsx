@@ -133,7 +133,7 @@ export function NewYearWish() {
           </button>
         </div>
 
-        <p className="new-year-sign">— Team CPDL</p>
+        <p className="new-year-sign">From Osho, Brij and Vikas (BCC)</p>
       </div>
     </div>
   );

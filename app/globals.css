@@ -6033,11 +6033,11 @@ input[type="number"]::-webkit-inner-spin-button {
 
 .new-year-sign {
   margin: 14px 0 0;
-  color: rgba(255, 255, 255, 0.62);
-  font-family: var(--font-mono), "Consolas", monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--font-sans), "Segoe UI", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 @media (prefers-reduced-motion: reduce) {
