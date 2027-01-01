@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { NewYearWish } from "@/components/new-year-wish";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -56,7 +55,6 @@ export default function RootLayout({
           {children}
         </main>
         <SiteFooter />
-        <NewYearWish />
       </body>
     </html>
   );
